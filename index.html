@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>PDF Editor</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="toolbar" role="toolbar" aria-label="Document tools">
+      <div class="brand">PDF Editor</div>
+      <div class="toolbar-group" id="group-file"></div>
+      <div class="toolbar-group" id="group-page"></div>
+      <div class="toolbar-group" id="group-insert"></div>
+      <div class="toolbar-spacer"></div>
+      <div class="toolbar-group" id="group-output"></div>
+    </header>
+
+    <main class="workspace" id="workspace">
+      <aside class="sidebar" aria-label="Pages">
+        <ol class="thumbnails" id="thumbnails"></ol>
+      </aside>
+
+      <section class="viewer" aria-label="Page view">
+        <div class="viewer-scroll" id="viewer-scroll">
+          <div class="empty-state" id="empty-state">
+            <h1>Edit a PDF in your browser</h1>
+            <p>Your files stay on this device. Nothing is uploaded.</p>
+            <div class="empty-actions" id="empty-actions"></div>
+          </div>
+          <div class="page-stage" id="page-stage" hidden></div>
+        </div>
+        <footer class="viewer-bar" id="viewer-bar" hidden></footer>
+      </section>
+    </main>
+
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
