@@ -5,6 +5,7 @@ import {
   dropIndexToTarget,
   movePage,
   normalizeRotation,
+  rotatePage,
 } from '../src/model.js';
 
 const ids = (pages) => pages.map((p) => p.id);
@@ -58,6 +59,21 @@ describe('movePage', () => {
   it('returns the same array when nothing moves', () => {
     expect(movePage(pages, 'b', 1)).toBe(pages);
     expect(movePage(pages, 'missing', 0)).toBe(pages);
+  });
+});
+
+describe('rotatePage', () => {
+  const pages = [
+    { id: 'a', rotation: 0 },
+    { id: 'b', rotation: 90 },
+  ];
+
+  it('rotates only the given page, wrapping around', () => {
+    const right = rotatePage(pages, 'b', 90);
+    expect(right.map((p) => p.rotation)).toEqual([0, 180]);
+    expect(right[0]).toBe(pages[0]); // untouched pages keep their identity
+    expect(rotatePage(pages, 'a', -90)[0].rotation).toBe(270);
+    expect(rotatePage([{ id: 'c', rotation: 270 }], 'c', 90)[0].rotation).toBe(0);
   });
 });
 

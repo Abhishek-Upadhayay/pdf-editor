@@ -53,6 +53,16 @@ export function movePage(pages, pageId, toIndex) {
 }
 
 /**
+ * Rotates a page by `delta` degrees clockwise (PDF /Rotate is clockwise).
+ * Annotations are stored in the page's own coordinates, so they turn with it.
+ */
+export function rotatePage(pages, pageId, delta) {
+  return pages.map((page) =>
+    page.id === pageId ? { ...page, rotation: normalizeRotation(page.rotation + delta) } : page,
+  );
+}
+
+/**
  * Converts a drop position ("insert before item i", 0..length) into the
  * final index of the moved item, which is one less when moving down past
  * its own slot.

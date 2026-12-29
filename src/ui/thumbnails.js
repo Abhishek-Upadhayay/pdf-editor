@@ -153,6 +153,12 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
 
       const { width, height } = displaySize(page);
       item.frame.style.aspectRatio = `${width} / ${height}`;
+      // After a rotation the old image would show stretched until the new
+      // one is ready; show the empty frame instead.
+      if (item.renderedKey && item.renderedKey !== renderKey(page)) {
+        item.img.removeAttribute('src');
+        item.renderedKey = null;
+      }
       item.label.textContent = String(index + 1);
       item.li.setAttribute('aria-label', `Page ${index + 1}`);
       const isCurrent = index === currentNow;

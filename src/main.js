@@ -1,4 +1,4 @@
-import { createPagesFromSource, movePage, nextId } from './model.js';
+import { createPagesFromSource, movePage, nextId, rotatePage } from './model.js';
 import { buildPdf, outputFileName } from './pdf/export.js';
 import { loadPdfFile } from './pdf/loader.js';
 import { UserFacingError } from './pdf/validate.js';
@@ -156,9 +156,19 @@ window.addEventListener('beforeunload', (event) => {
 // ---------- Page operations ----------
 
 const pageButtons = {
+  rotateLeft: $('btn-rotate-left'),
+  rotateRight: $('btn-rotate-right'),
   moveUp: $('btn-move-up'),
   moveDown: $('btn-move-down'),
 };
+
+function rotateCurrentPage(delta) {
+  const { currentPageId } = store.get();
+  if (currentPageId) editPages((pages) => rotatePage(pages, currentPageId, delta));
+}
+
+pageButtons.rotateLeft.addEventListener('click', () => rotateCurrentPage(-90));
+pageButtons.rotateRight.addEventListener('click', () => rotateCurrentPage(90));
 
 function moveCurrentPage(offset) {
   const state = store.get();
@@ -172,6 +182,8 @@ pageButtons.moveDown.addEventListener('click', () => moveCurrentPage(1));
 
 function updatePageButtons(state) {
   const index = currentIndex(state);
+  pageButtons.rotateLeft.disabled = index === -1;
+  pageButtons.rotateRight.disabled = index === -1;
   pageButtons.moveUp.disabled = index <= 0;
   pageButtons.moveDown.disabled = index === -1 || index >= state.pages.length - 1;
 }
