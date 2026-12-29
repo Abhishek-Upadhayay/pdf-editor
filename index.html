@@ -39,6 +39,10 @@
         </button>
       </div>
       <div class="toolbar-group" id="group-insert">
+        <button type="button" id="btn-edit-text" aria-pressed="false" title="Click text that's already in the PDF to change it" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+          Edit text
+        </button>
         <button type="button" id="btn-add-text" title="Add a text box to this page" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>
           Add text
@@ -53,14 +57,28 @@
         <span class="selection-label" id="selection-label"></span>
         <span class="selection-controls" id="text-controls">
           <label class="field">
+            <span class="visually-hidden">Font</span>
+            <select id="input-font-family" title="Font">
+              <option value="sans">Sans</option>
+              <option value="serif">Serif</option>
+              <option value="mono">Mono</option>
+            </select>
+          </label>
+          <button type="button" class="icon-only style-toggle" id="btn-bold" aria-pressed="false" aria-label="Bold" title="Bold"><b>B</b></button>
+          <button type="button" class="icon-only style-toggle" id="btn-italic" aria-pressed="false" aria-label="Italic" title="Italic"><i>I</i></button>
+          <label class="field">
             Size
-            <input type="number" id="input-font-size" min="6" max="144" step="1" inputmode="numeric" />
+            <input type="number" id="input-font-size" min="6" max="144" step="0.5" inputmode="decimal" />
           </label>
           <label class="field">
             <span class="visually-hidden">Text color</span>
             <input type="color" id="input-text-color" title="Text color" />
           </label>
         </span>
+        <button type="button" id="btn-restore-text" title="Undo the edit and bring back the original text" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          Restore original
+        </button>
         <button type="button" class="icon-only danger" id="btn-delete-annotation" aria-label="Delete selected item" title="Delete selected item (Delete)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>

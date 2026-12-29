@@ -6,6 +6,7 @@ import {
   makeMixedPdf,
   makeSignaturePng,
 } from '../test/fixtures.js';
+import { makeContentPdf, makeFormPdf } from '../test/text-fixtures.js';
 
 export const files = {
   letter: async () => ({ name: 'letter.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeLabelledPdf({ pages: 4, prefix: 'Page' })) }),
@@ -14,7 +15,28 @@ export const files = {
   encrypted: async () => ({ name: 'locked.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeEncryptedPdf()) }),
   notPdf: async () => ({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('just some text') }),
   signature: async () => ({ name: 'signature.png', mimeType: 'image/png', buffer: makeSignaturePng() }),
+  letterhead: async () => ({ name: 'letterhead.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeFormPdf()) }),
+  code: async () => ({
+    name: 'code.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await makeContentPdf({ fonts: { F1: 'Courier' }, content: 'BT /F1 12 Tf 72 700 Td (int main(void) { return 0; }) Tj 0 -14 Td (// unchanged) Tj ET' })),
+  }),
+  // Like the OCR layer of a scanned page: text drawn invisibly (render mode 3).
+  scanned: async () => ({
+    name: 'scanned.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await makeContentPdf({ content: 'BT /F1 14 Tf 3 Tr 72 700 Td (Invisible OCR text) Tj ET 0 Tr BT /F1 14 Tf 72 650 Td (Visible text) Tj ET' })),
+  }),
 };
+
+/** Turns on Edit text and waits for the page's text to be clickable. */
+export async function startEditingText(page) {
+  await page.getByRole('button', { name: 'Edit text' }).click();
+  await expect(page.locator('.existing-text-layer')).toHaveAttribute('data-ready', 'true');
+}
+
+/** The outline of a piece of existing text, by its words. */
+export const existingText = (page, text) => page.getByRole('button', { name: `Edit text: ${text}`, exact: true });
 
 /** Collects console errors and uncaught exceptions; the test fails on any. */
 export function trackErrors(page) {

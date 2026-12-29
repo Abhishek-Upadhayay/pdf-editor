@@ -1,8 +1,32 @@
 /* The sans font PDF.js substitutes for non-embedded Helvetica. Annotation
-   text uses it on screen so it matches the exported Helvetica text. */
+   text uses it on screen so it matches the exported Helvetica text. Times
+   and Courier text use Tinos and Cousine, imported in main.js, which have
+   the same character widths. */
 @font-face {
   font-family: 'PDF Editor Sans';
   src: url('/pdfjs/standard_fonts/LiberationSans-Regular.ttf') format('truetype');
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'PDF Editor Sans';
+  src: url('/pdfjs/standard_fonts/LiberationSans-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'PDF Editor Sans';
+  src: url('/pdfjs/standard_fonts/LiberationSans-Italic.ttf') format('truetype');
+  font-style: italic;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'PDF Editor Sans';
+  src: url('/pdfjs/standard_fonts/LiberationSans-BoldItalic.ttf') format('truetype');
+  font-weight: 700;
+  font-style: italic;
   font-display: block;
 }
 
@@ -424,6 +448,54 @@ button svg {
   color: rgb(28 34 48 / 45%);
 }
 
+/* Existing text that was deleted: an empty replacement. It only shows while
+   Edit text is on (or while selected), with the original struck through. */
+.page-stage:not(.is-editing-text) .annotation.is-erased:not(.is-selected) {
+  display: none;
+}
+
+.annotation.is-erased .annotation-input::placeholder {
+  color: rgb(180 35 24 / 70%);
+  text-decoration: line-through;
+}
+
+/* ---------- Existing text (Edit text mode) ---------- */
+
+.existing-text-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.existing-text {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 1px dashed rgb(36 85 214 / 35%);
+  border-radius: 2px;
+  background: rgb(36 85 214 / 6%);
+  transform-origin: 0 0;
+  cursor: text;
+}
+
+.existing-text:hover:not(:disabled),
+.existing-text:focus-visible {
+  border: 1.5px solid var(--accent);
+  background: rgb(36 85 214 / 12%);
+  box-shadow: none;
+}
+
+.page-stage.is-editing-text .annotation-text {
+  cursor: text;
+}
+
+#btn-edit-text[aria-pressed='true'] {
+  background: var(--accent-weak);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .annotation-img {
   display: block;
   width: 100%;
@@ -525,6 +597,28 @@ button svg {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font: inherit;
+}
+
+.field select {
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  font: inherit;
+}
+
+button.style-toggle {
+  height: 30px;
+  width: 30px;
+  font-family: Georgia, serif;
+  font-size: 15px;
+}
+
+button.style-toggle[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }
 
 .field input[type='color'] {

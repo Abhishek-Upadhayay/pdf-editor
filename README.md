@@ -1,8 +1,8 @@
 # PDF Editor
 
 A PDF editor that runs entirely in the browser. Open a PDF, reorder,
-rotate and delete pages, merge in other PDFs, add text and signature
-images, and download the result. Files never leave the device: there is no
+rotate and delete pages, merge in other PDFs, change the text that's
+already in it, add text and signature images, and download the result. Files never leave the device: there is no
 server-side processing, and the production build's Content Security Policy
 blocks requests to any other origin.
 
@@ -20,12 +20,19 @@ See [PLAN.md](PLAN.md) for the design.
 | Rotate | **Rotate left/right** (⟲ ⟳). Pages that were already rotated in the file stay correct. |
 | Delete | **Delete page** (trash icon). The last page can't be deleted. |
 | Merge | **Add PDF**, or drop files onto an open document. Pages are added at the end. |
-| Add text | **Add text**, then type. Set size and color in the blue bar. Double-click (or Enter) to edit again. |
+| Edit existing text | Turn on **Edit text**, click any text in the PDF and type. The original characters are removed from the file, not covered up. **Restore original** undoes an edit. |
+| Add text | **Add text**, then type. Set font (Sans, Serif, Mono), bold, italic, size and color in the blue bar. Double-click (or Enter) to edit again. |
 | Signature | **Add signature** and pick an image (PNG, JPEG, WebP, …). Drag the corner handle to resize. |
 | Download | **Download** saves `<name>-edited.pdf`. |
 
 Text and signatures can be dragged, or moved with the arrow keys (1 pt; Shift: 10 pt).
 Delete removes the selected item, Escape deselects it, and **+** / **−** resize a signature.
+
+When you edit existing text, the new text gets the original's position,
+size and color, in the closest standard font (Helvetica, Times or Courier,
+with bold and italic). Deleting edited text deletes it from the PDF. While
+**Edit text** is on, deleted text shows struck through, so you can select it
+and restore it.
 
 Leaving the page or opening another file with edits that haven't been
 downloaded asks for confirmation first.
@@ -57,13 +64,17 @@ npm run test:e2e                        # browser tests against the dev server
 E2E_TARGET=preview npm run test:e2e     # browser tests against the production build
 ```
 
-- Unit tests cover the page model, coordinate math, text handling and the
-  export. Exported files are read back with PDF.js to check page order,
+- Unit tests cover the page model, coordinate math, text handling, reading
+  content streams, finding and erasing existing text, and the export. Exported files are read back with PDF.js to check page order,
   rotation, and where text and images were drawn.
 - Browser tests cover every feature end to end, including the downloaded
   file. They also check:
   - Text and images in the downloaded PDF sit within 2 px of where they
     appeared on screen, on rotated, cropped and small pages.
+  - In every font and style, text in the PDF has the same baseline (within
+    0.75 px) and width (within 0.5 px) as on screen.
+  - Edited existing text is gone from the downloaded file, other text on
+    the page doesn't move, and a shared letterhead changes on one page only.
   - A full session makes no requests to other origins and causes no CSP
     violations.
 
@@ -89,6 +100,15 @@ E2E_TARGET=preview npm run test:e2e     # browser tests against the production b
   PDF.js substitutes for Helvetica. The app measures where the browser puts
   the baseline, and the export draws Helvetica at exactly that baseline.
   Kerning is off on screen because pdf-lib doesn't kern.
+- **Editing existing text.** The app reads the page's content stream itself
+  (`src/pdf/content-stream.js`) and works out where every character is drawn
+  (`src/pdf/text-layout.js`): text matrices, spacing, font widths, and text
+  inside form XObjects. To edit a line, it removes exactly those characters
+  and puts a TJ offset of the same width in their place, so nothing else on
+  the page moves (`src/pdf/edit-text.js`). Text inside a shared form, such as
+  a letterhead, is changed in a copy used only by that page. Pages with
+  edits are shown from a copy made the same way as the download, so the
+  screen shows what the file will contain (`src/pdf/preview.js`).
 - **Deleted pages are really gone.** pdf-lib's `copyPages` follows links and
   annotation back-references, so it can copy pages you deleted into the
   output without showing them. The export redirects those references to the
@@ -104,9 +124,17 @@ E2E_TARGET=preview npm run test:e2e     # browser tests against the production b
   - document-level form data; fields still show their current appearance
   - named destinations
   - document metadata
-- Text uses the standard Helvetica font, which covers Latin-1 and common
-  symbols. Other characters, such as ✓, emoji or CJK, are saved as "?". The
-  app warns while you type and after downloading.
+- Text uses the standard Helvetica, Times and Courier fonts, which cover
+  Latin-1 and common symbols. Other characters, such as ✓, emoji or CJK,
+  are saved as "?". The app warns while you type and after downloading.
+- Edited existing text is redrawn in a standard font, not the PDF's own
+  embedded font, so it can look slightly different from the text around it.
+- Edited text doesn't reflow. A longer replacement can run into the text
+  after it on the same line; you can move it or make it smaller.
+- Some text can't be edited, and the app says why when you click it:
+  - text in scanned pages, where the visible text is part of an image
+  - vertical text (some Chinese, Japanese and Korean documents)
+  - fonts with encodings the editor can't read yet
 - Text doesn't wrap. A long line can run past the page edge, where the PDF
   cuts it off.
 - Some PDFs share one resource dictionary across all pages. For those,

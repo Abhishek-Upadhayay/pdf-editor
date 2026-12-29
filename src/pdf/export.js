@@ -1,6 +1,7 @@
-import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, degrees, rgb } from 'pdf-lib';
 import { bottomLeftCorner, textLineOrigin } from '../geometry.js';
-import { DEFAULT_TEXT_METRICS, parseHexColor, sanitizeText } from '../text.js';
+import { DEFAULT_TEXT_METRICS, describeFont, metricsFor, parseHexColor, sanitizeText } from '../text.js';
+import { eraseTextRegions } from './edit-text.js';
 import {
   removeUnreachableObjects,
   rewireStrayPageReferences,
@@ -15,7 +16,8 @@ import {
  * @param {Array<{ sourceId: string, sourceIndex: number, rotation: number, annotations: object[] }>} doc.pages
  * @param {Map<string, { pdflibDoc: PDFDocument }>} doc.sources
  * @param {Map<string, { bytes: Uint8Array }>} [doc.images] - PNG images by id
- * @param {{ lineHeight: number, baseline: number }} [doc.textMetrics] - as measured on screen
+ * @param {object} [doc.textMetrics] - as measured on screen: one
+ *   { lineHeight, baseline } for every font, or an object keyed by font name
  * @returns {Promise<{ bytes: Uint8Array, replacedCharacters: number }>}
  */
 export async function buildPdf({ pages, sources, images = new Map(), textMetrics = DEFAULT_TEXT_METRICS }) {
@@ -52,6 +54,10 @@ export async function buildPdf({ pages, sources, images = new Map(), textMetrics
     used.add(tag);
     out.addPage(pdfPage);
     pdfPage.setRotation(degrees(page.rotation));
+    // Existing text that was edited: remove the original characters before
+    // drawing their replacements.
+    const erased = page.annotations.filter((a) => a.replaces).map((a) => a.replaces.region);
+    if (erased.length) eraseTextRegions(out, pdfPage, erased);
     for (const annotation of page.annotations) await drawing.draw(pdfPage, annotation);
   }
 
@@ -67,9 +73,17 @@ export async function buildPdf({ pages, sources, images = new Map(), textMetrics
  * the page content (they are "flattened"), so every PDF viewer shows them.
  */
 function createAnnotationDrawer(out, { images, textMetrics }) {
-  let font = null;
-  let charset = null;
+  const fonts = new Map(); // standard font name -> { font, charset }
   const embeddedImages = new Map();
+
+  async function fontFor(annotation) {
+    const { name } = describeFont(annotation.font);
+    if (!fonts.has(name)) {
+      const font = await out.embedFont(name);
+      fonts.set(name, { font, charset: new Set(font.getCharacterSet()) });
+    }
+    return fonts.get(name);
+  }
   const state = { replacedCharacters: 0 };
 
   async function drawImage(pdfPage, annotation) {
@@ -88,15 +102,15 @@ function createAnnotationDrawer(out, { images, textMetrics }) {
 
   async function drawText(pdfPage, annotation) {
     if (!annotation.text.trim()) return;
-    font ??= await out.embedFont(StandardFonts.Helvetica);
-    charset ??= new Set(font.getCharacterSet());
+    const { font, charset } = await fontFor(annotation);
+    const metrics = metricsFor(textMetrics, annotation.font);
     const { text, replaced } = sanitizeText(annotation.text, charset);
     state.replacedCharacters += replaced;
     const { r, g, b } = parseHexColor(annotation.color);
 
     text.split('\n').forEach((line, lineIndex) => {
       if (!line.trim()) return; // blank lines only take up space
-      const origin = textLineOrigin(annotation, lineIndex, textMetrics);
+      const origin = textLineOrigin(annotation, lineIndex, metrics);
       pdfPage.drawText(line, {
         x: origin.x,
         y: origin.y,

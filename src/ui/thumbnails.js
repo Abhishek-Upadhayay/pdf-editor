@@ -1,4 +1,5 @@
 import { displaySize, dropIndexToTarget } from '../model.js';
+import { contentKey } from '../pdf/preview.js';
 import { renderStaticAnnotations } from './annotations.js';
 
 const FALLBACK_WIDTH = 160;
@@ -35,8 +36,10 @@ function createSerialQueue() {
   };
 }
 
+/** What decides a thumbnail's shape: the page and its rotation. */
+const geometryKey = (page) => `${page.sourceId}:${page.sourceIndex}:${page.rotation}`;
 /** Everything that changes how a thumbnail's canvas looks. */
-const renderKey = (page) => `${page.sourceId}:${page.sourceIndex}:${page.rotation}`;
+const renderKey = (page) => `${geometryKey(page)}:${contentKey(page)}`;
 
 /**
  * Sidebar of page thumbnails: an ARIA listbox whose selected option is the
@@ -49,7 +52,7 @@ const renderKey = (page) => `${page.sourceId}:${page.sourceIndex}:${page.rotatio
  * @param {(pageId: string, toIndex: number) => void} options.onMove
  */
 export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }) {
-  /** @type {Map<string, { page: any, li: HTMLLIElement, frame: HTMLElement, img: HTMLImageElement, overlay: HTMLElement, label: HTMLElement, visible: boolean, renderedKey: string | null, url: string | null, baseViewport: any, drawnAnnotations: any }>} */
+  /** @type {Map<string, { page: any, li: HTMLLIElement, frame: HTMLElement, img: HTMLImageElement, overlay: HTMLElement, label: HTMLElement, visible: boolean, renderedKey: string | null, renderedGeometry: string | null, url: string | null, baseViewport: any, drawnAnnotations: any }>} */
   const items = new Map();
   const queue = createSerialQueue();
 
@@ -92,16 +95,19 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
     li.append(frame, label);
     return {
       page, li, frame, img, overlay, label,
-      visible: false, renderedKey: null, url: null, baseViewport: null, drawnAnnotations: null,
+      visible: false, renderedKey: null, renderedGeometry: null, url: null, baseViewport: null, drawnAnnotations: null,
     };
   }
 
   function schedule(item) {
     if (!item.visible || item.renderedKey === renderKey(item.page)) return;
+    const key = renderKey(item.page);
     queue.add(item.page.id, () =>
       render(item).catch((error) => {
-        // A page removed (or a document closed) mid-render fails harmlessly.
-        if (items.get(item.page.id) === item) console.error('Thumbnail rendering failed', error);
+        // A page that was removed or edited mid-render fails harmlessly.
+        if (items.get(item.page.id) === item && renderKey(item.page) === key) {
+          console.error('Thumbnail rendering failed', error);
+        }
       }),
     );
   }
@@ -135,6 +141,7 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
     item.url = URL.createObjectURL(blob);
     item.img.src = item.url;
     item.renderedKey = key;
+    item.renderedGeometry = geometryKey(page);
     item.baseViewport = unscaled;
     item.drawnAnnotations = null;
     drawOverlay(item);
@@ -143,7 +150,7 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
   /** Redraws the annotation overlay if the annotations or the size changed. */
   function drawOverlay(item, force = false) {
     const { page, baseViewport, overlay } = item;
-    if (!baseViewport || item.renderedKey !== renderKey(page)) {
+    if (!baseViewport || item.renderedGeometry !== geometryKey(page)) {
       overlay.replaceChildren();
       item.drawnAnnotations = null;
       return;
@@ -182,10 +189,12 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
       const { width, height } = displaySize(page);
       item.frame.style.aspectRatio = `${width} / ${height}`;
       // After a rotation the old image would show stretched until the new
-      // one is ready; show the empty frame instead.
-      if (item.renderedKey && item.renderedKey !== renderKey(page)) {
+      // one is ready, so it goes. After a text edit the old image stays
+      // until the new one replaces it.
+      if (item.renderedGeometry && item.renderedGeometry !== geometryKey(page)) {
         item.img.removeAttribute('src');
         item.renderedKey = null;
+        item.renderedGeometry = null;
       }
       drawOverlay(item);
       item.label.textContent = String(index + 1);

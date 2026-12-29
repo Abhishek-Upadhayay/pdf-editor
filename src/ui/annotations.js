@@ -1,6 +1,7 @@
-import { clampBoxPosition, maxScaleWithinBounds, screenRotation, viewportScale } from '../geometry.js';
-import { addAnnotation, displaySize, nextId, removeAnnotation, updateAnnotation } from '../model.js';
-import { TEXT_LINE_HEIGHT } from '../text.js';
+import { clampBoxPosition, maxScaleWithinBounds, offsetAlongAxes, screenRotation, viewportScale } from '../geometry.js';
+import { addAnnotation, displaySize, findAnnotation, nextId, removeAnnotation, updateAnnotation } from '../model.js';
+import { regionFromTextItem } from '../pdf/text-layout.js';
+import { TEXT_LINE_HEIGHT, cssFont, metricsFor } from '../text.js';
 import { currentPage } from './viewer.js';
 
 const DRAG_THRESHOLD = 3; // CSS px a press must move before it becomes a drag
@@ -19,6 +20,17 @@ export function layoutAnnotation(annotation, page, viewport) {
   }
   return layout;
 }
+
+/** Sets the CSS font of a text annotation's element. */
+export function applyFont(el, annotation) {
+  const { family, weight, style } = cssFont(annotation.font);
+  el.style.fontFamily = family;
+  el.style.fontWeight = weight;
+  el.style.fontStyle = style;
+}
+
+/** Fields that make up how a text annotation looks and where it is. */
+const TEXT_FIELDS = ['text', 'font', 'fontSize', 'color', 'x', 'y'];
 
 /** Positions an element in an overlay. It rotates around its top-left corner. */
 export function applyLayout(el, layout) {
@@ -42,6 +54,7 @@ export function renderStaticAnnotations(container, page, viewport, images) {
         el.className = 'static-annotation static-text';
         el.textContent = annotation.text;
         el.style.color = annotation.color;
+        applyFont(el, annotation);
       } else {
         el = document.createElement('img');
         el.className = 'static-annotation static-image';
@@ -69,10 +82,22 @@ function autosize(input) {
  * Interactive annotations on the main page view: select, drag, edit text,
  * nudge with the arrow keys, delete.
  *
+ * Text that was already in the PDF is edited through "replacement" text
+ * annotations: they carry `replaces: { region, text }`, which erases the
+ * original characters (see pdf/edit-text.js). Deleting a replacement's
+ * text deletes the original text; "Restore" removes the replacement.
+ *
  * Elements are keyed by annotation id and updated in place, so a text box
  * keeps its caret and focus while the model changes underneath it.
+ *
+ * @param {object} options
+ * @param {(page: object, region: object) => { editable: boolean, reason?: string, font?: string, color?: string }} options.inspectExistingText
+ * @param {() => object} options.getTextMetrics - measured baselines per font
+ * @param {(message: string) => void} options.notify
  */
-export function createAnnotationLayer({ store, stage, scroll, viewer, editPages, getTextDefaults }) {
+export function createAnnotationLayer({
+  store, stage, scroll, viewer, editPages, getTextDefaults, inspectExistingText, getTextMetrics, notify,
+}) {
   const layer = document.createElement('div');
   layer.className = 'annotation-layer';
   stage.append(layer);
@@ -83,6 +108,13 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
   let layout = null;
   let editingId = null;
   let drag = null;
+  let editTextMode = false;
+  /**
+   * Existing text the user opened but may not have changed yet:
+   * { id, snapshot, dirtyBefore }. If it is left unchanged, the original
+   * text comes back as it was.
+   */
+  let pendingExisting = null;
 
   const selectedId = () => store.get().selectedAnnotationId;
   function select(id) {
@@ -113,7 +145,8 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
       input.rows = 1;
       input.wrap = 'off';
       input.spellcheck = false;
-      input.placeholder = 'Type here';
+      // Deleted existing text shows the original, struck through.
+      input.placeholder = annotation.replaces ? annotation.replaces.text : 'Type here';
       input.setAttribute('aria-label', 'Text');
       input.value = annotation.text;
       el.append(input);
@@ -144,11 +177,18 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
 
     if (annotation.type === 'text') {
       entry.el.style.color = annotation.color;
+      applyFont(entry.el, annotation);
       if (entry.input.value !== annotation.text && document.activeElement !== entry.input) {
         entry.input.value = annotation.text;
       }
       autosize(entry.input);
-      entry.el.setAttribute('aria-label', `Text box: ${annotation.text || 'empty'}`);
+      const replacement = Boolean(annotation.replaces);
+      entry.el.classList.toggle('is-replacement', replacement);
+      entry.el.classList.toggle('is-erased', replacement && annotation.text === '');
+      const label = replacement
+        ? annotation.text ? `Edited text: ${annotation.text}` : `Deleted text: ${annotation.replaces.text}`
+        : `Text box: ${annotation.text || 'empty'}`;
+      entry.el.setAttribute('aria-label', label);
     } else {
       const url = state.images.get(annotation.imageId)?.url;
       if (url && entry.img.getAttribute('src') !== url) entry.img.src = url;
@@ -200,7 +240,12 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     entry.input.setSelectionRange(end, end);
   }
 
-  /** Leaves edit mode. A text box left empty is removed. */
+  const annotationById = (id) => findAnnotation(store.get().pages, id)?.annotation ?? null;
+
+  /**
+   * Leaves edit mode. A new text box left empty is removed; edited existing
+   * text left empty stays, as deleted text.
+   */
   function stopEditing({ refocus }) {
     const id = editingId;
     if (!id) return;
@@ -210,17 +255,90 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     entry.el.classList.remove('is-editing');
     entry.input.readOnly = true;
     entry.input.tabIndex = -1;
-    if (!entry.input.value.trim()) {
+    if (!entry.input.value.trim() && !annotationById(id)?.replaces) {
       remove(id);
       return;
     }
     if (refocus) entry.el.focus({ preventScroll: true });
   }
 
+  /**
+   * Deletes an annotation. For edited existing text, this deletes the text:
+   * the replacement stays, empty, so the original stays erased and can be
+   * restored.
+   */
   function remove(id) {
+    if (annotationById(id)?.replaces) {
+      editPages((pages) => updateAnnotation(pages, id, { text: '' }));
+      if (pendingExisting?.id === id) pendingExisting = null; // a deliberate change
+      notify('Text deleted. Select it with Edit text on to restore it.');
+      return;
+    }
     editPages((pages) => removeAnnotation(pages, id), {
       selectedAnnotationId: selectedId() === id ? null : selectedId(),
     });
+  }
+
+  /** Brings back the original text an edit replaced. */
+  function restore(id) {
+    if (!annotationById(id)?.replaces) return;
+    if (editingId === id) editingId = null;
+    if (pendingExisting?.id === id) pendingExisting = null;
+    editPages((pages) => removeAnnotation(pages, id), {
+      selectedAnnotationId: selectedId() === id ? null : selectedId(),
+    });
+  }
+
+  /** Puts unchanged existing text back as it was, so nothing changes in the file. */
+  function settlePending() {
+    const pending = pendingExisting;
+    if (!pending || pending.id === editingId) return;
+    pendingExisting = null;
+    const current = annotationById(pending.id);
+    if (!current) return;
+    const unchanged = TEXT_FIELDS.every((key) => current[key] === pending.snapshot[key]);
+    if (!unchanged) return;
+    editPages((pages) => removeAnnotation(pages, pending.id), {
+      dirty: pending.dirtyBefore,
+      selectedAnnotationId: selectedId() === pending.id ? null : selectedId(),
+    });
+  }
+
+  /**
+   * Starts editing a piece of the page's existing text: a replacement text
+   * box with the same words, in the closest standard font, at the same
+   * baseline. The original characters disappear from the page.
+   */
+  function editExisting(item) {
+    const page = currentPage(store.get());
+    if (!isReady(page)) return;
+    const region = regionFromTextItem(item);
+    const result = inspectExistingText(page, region);
+    if (!result.editable) {
+      notify(result.reason);
+      return;
+    }
+    const fontSize = region.size;
+    const rotation = ((Math.atan2(region.direction[1], region.direction[0]) * 180) / Math.PI + 360) % 360;
+    const { baseline } = metricsFor(getTextMetrics(), result.font);
+    // The box's top-left corner sits one baseline above the original baseline.
+    const topLeft = offsetAlongAxes({ x: region.origin[0], y: region.origin[1] }, rotation, 0, -baseline * fontSize);
+    const annotation = {
+      id: nextId('a'),
+      type: 'text',
+      x: topLeft.x,
+      y: topLeft.y,
+      rotation,
+      text: item.str,
+      fontSize,
+      color: result.color,
+      font: result.font,
+      replaces: { region, text: item.str },
+    };
+    const dirtyBefore = store.get().dirty;
+    editPages((pages) => addAnnotation(pages, page.id, annotation), { selectedAnnotationId: annotation.id });
+    pendingExisting = { id: annotation.id, snapshot: annotation, dirtyBefore };
+    startEditing(annotation.id);
   }
 
   // ---------- Moving ----------
@@ -256,8 +374,13 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     const { id, entry, moved, position } = drag;
     drag = null;
     entry.el.classList.remove('is-dragging');
-    if (commit && moved && position) commitPosition(id, position);
-    else sync(); // put it back
+    if (commit && moved && position) {
+      commitPosition(id, position);
+    } else {
+      sync(); // put it back
+      // With Edit text on, a click on a text box starts typing in it.
+      if (commit && !moved && editTextMode && entry.input) startEditing(id);
+    }
   }
 
   // ---------- Resizing images ----------
@@ -445,6 +568,8 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     ) {
       sync();
     }
+    // Leaving existing text unchanged puts the original back.
+    if (pendingExisting && state.selectedAnnotationId !== pendingExisting.id) settlePending();
   });
 
   viewer.onViewportChange((viewport, page) => {
@@ -468,7 +593,7 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     addText() {
       const page = currentPage(store.get());
       if (!isReady(page)) return;
-      const { fontSize, color } = getTextDefaults();
+      const { fontSize, color, font } = getTextDefaults();
       const scale = viewportScale(layout.viewport);
       const width = 4.6 * fontSize * scale; // about the width of "Type here"
       const height = TEXT_LINE_HEIGHT * fontSize * scale;
@@ -481,7 +606,7 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
       );
       const [x, y] = layout.viewport.convertToPdfPoint(position.left, position.top);
       // Matching the page rotation makes the text upright on screen.
-      const annotation = { id: nextId('a'), type: 'text', x, y, rotation: page.rotation, text: '', fontSize, color };
+      const annotation = { id: nextId('a'), type: 'text', x, y, rotation: page.rotation, text: '', fontSize, color, font };
       editPages((pages) => addAnnotation(pages, page.id, annotation), { selectedAnnotationId: annotation.id });
       startEditing(annotation.id);
     },
@@ -517,6 +642,25 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     removeSelected() {
       const id = selectedId();
       if (id) remove(id);
+    },
+
+    editExisting,
+
+    /** Brings back the original of the selected edited text. */
+    restoreSelected() {
+      const id = selectedId();
+      if (id) restore(id);
+    },
+
+    /** With Edit text on, deleted text shows and a click on text edits it. */
+    setEditTextMode(on) {
+      editTextMode = on;
+    },
+
+    /** Finishes typing and drops unchanged edits, e.g. before downloading. */
+    settle() {
+      if (editingId) stopEditing({ refocus: false });
+      settlePending();
     },
   };
 }

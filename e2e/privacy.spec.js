@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { addPdf, downloadPdf, files, openPdf, trackErrors, waitForPageCanvas, waitForThumbnails } from './helpers.js';
+import {
+  addPdf,
+  downloadPdf,
+  existingText,
+  files,
+  openPdf,
+  startEditingText,
+  trackErrors,
+  waitForPageCanvas,
+  waitForThumbnails,
+} from './helpers.js';
 
 test('a full editing session only talks to the app\'s own origin', async ({ page, baseURL }) => {
   const errors = trackErrors(page);
@@ -23,7 +33,16 @@ test('a full editing session only talks to the app\'s own origin', async ({ page
   await page.getByRole('button', { name: 'Rotate page left' }).click();
   await page.getByRole('button', { name: 'Add text' }).click();
   await page.keyboard.type('Private note');
+  await page.locator('#input-font-family').selectOption('serif');
+  await page.getByRole('button', { name: 'Italic' }).click();
+  await page.locator('.annotation-text textarea').focus();
   await page.keyboard.press('Escape');
+  // Change text that was already in the file.
+  await startEditingText(page);
+  await existingText(page, 'Mixed 1 (Rotate 90) body text').click();
+  await page.keyboard.type(' (edited)');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Edit text', exact: true }).click();
   await page.locator('#input-signature').setInputFiles(await files.signature());
   await expect(page.locator('.annotation-image img')).toHaveAttribute('src', /^blob:/);
   const { bytes } = await downloadPdf(page);

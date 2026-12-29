@@ -1,6 +1,7 @@
 import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildPdf, outputFileName } from '../src/pdf/export.js';
+import { regionFromTextItem } from '../src/pdf/text-layout.js';
 import { makeLabelledPdf, makeSignaturePng } from './fixtures.js';
 import {
   allObjects,
@@ -210,6 +211,66 @@ describe('buildPdf with images', () => {
     const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
     const pages = [{ ...page('a', 0), annotations: [image({ x: 0, y: 100, imageId: 'gone' })] }];
     await expect(buildPdf({ pages, sources, images })).rejects.toThrow(/Missing image gone/);
+  });
+});
+
+describe('buildPdf with edited existing text', () => {
+  const metrics = { lineHeight: 1.2, baseline: 0.9 };
+
+  /** A replacement text box for the PDF.js item `item`, as the editor makes it. */
+  function replacement(item, text, props = {}) {
+    const region = regionFromTextItem(item);
+    const fontSize = region.size;
+    // Top-left corner: one baseline above the original baseline.
+    const x = region.origin[0] + region.up[0] * metrics.baseline * fontSize;
+    const y = region.origin[1] + region.up[1] * metrics.baseline * fontSize;
+    return {
+      id: `r-${text}`, type: 'text', x, y, rotation: 0, text, fontSize, color: '#000000',
+      font: 'Helvetica-Bold', replaces: { region, text: item.str }, ...props,
+    };
+  }
+
+  async function exportEdit(edit) {
+    const [items] = await textItems(letterBytes);
+    const body = items.find((i) => i.str === 'Page 1 body text');
+    const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
+    const annotations = edit(body);
+    const pages = [{ ...page('a', 0), annotations }, page('a', 1)];
+    const { bytes } = await buildPdf({ pages, sources, textMetrics: metrics });
+    return { bytes, body };
+  }
+
+  it('replaces the original characters and draws the new text on the same baseline', async () => {
+    const { bytes, body } = await exportEdit((item) => [replacement(item, 'Page 1 edited text')]);
+    const [items, second] = await textItems(bytes);
+    expect(items.map((i) => i.str)).toEqual(['Page 1', 'Page 1 edited text']);
+    const edited = items[1];
+    expect(edited.transform[4]).toBeCloseTo(body.transform[4], 3);
+    expect(edited.transform[5]).toBeCloseTo(body.transform[5], 3);
+    expect(edited.transform[0]).toBeCloseTo(body.transform[0], 3);
+    // Other pages are untouched.
+    expect(second.map((i) => i.str)).toEqual(['Page 2', 'Page 2 body text']);
+    // The original wording is gone from the file, not hidden. (Page 2 still
+    // has its own "body text", which shows the check can find text.)
+    expect(await fileContainsText(bytes, 'Page 1 body text')).toBe(false);
+    expect(await fileContainsText(bytes, 'body')).toBe(true);
+  });
+
+  it('deletes the text when the replacement is empty', async () => {
+    const { bytes } = await exportEdit((item) => [replacement(item, '')]);
+    const [items] = await textItems(bytes);
+    expect(items.map((i) => i.str)).toEqual(['Page 1']);
+    expect(await fileContainsText(bytes, 'Page 1 body text')).toBe(false);
+  });
+
+  it('uses the font the replacement asks for', async () => {
+    const { bytes } = await exportEdit((item) => [replacement(item, 'Serif now', { font: 'Times-Italic' })]);
+    const { doc } = await allObjects(bytes);
+    const fontNames = doc.context
+      .enumerateIndirectObjects()
+      .filter(([, obj]) => obj instanceof PDFDict && obj.get(PDFName.of('Type')) === PDFName.of('Font'))
+      .map(([, obj]) => obj.get(PDFName.of('BaseFont')).decodeText());
+    expect(fontNames).toContain('Times-Italic');
   });
 });
 
