@@ -3,7 +3,7 @@
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef } from 'pdf-lib';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { OPS, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const standardFontDataUrl = fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url));
 
@@ -86,6 +86,50 @@ export async function textItems(bytes) {
   }
   await pdf.loadingTask.destroy();
   return result;
+}
+
+const multiply = ([a, b, c, d, e, f], [a2, b2, c2, d2, e2, f2]) => [
+  a2 * a + c2 * b,
+  b2 * a + d2 * b,
+  a2 * c + c2 * d,
+  b2 * c + d2 * d,
+  a2 * e + c2 * f + e2,
+  b2 * e + d2 * f + f2,
+];
+
+/**
+ * Where images are painted on each page: the corners of the image's unit
+ * square in PDF user space, found by replaying the page's operator list.
+ */
+export async function imagePlacements(bytes) {
+  const pdf = await openWithPdfjs(bytes);
+  const result = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const { fnArray, argsArray } = await page.getOperatorList();
+    let ctm = [1, 0, 0, 1, 0, 0];
+    const stack = [];
+    const placements = [];
+    fnArray.forEach((fn, index) => {
+      if (fn === OPS.save) stack.push(ctm);
+      else if (fn === OPS.restore) ctm = stack.pop() ?? ctm;
+      // PDF.js gives `cm` as transform(a, b, c, d, e, f): new CTM = M × CTM.
+      else if (fn === OPS.transform) ctm = multiply(argsArray[index], ctm);
+      else if (fn === OPS.paintImageXObject) {
+        const at = (x, y) => [ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5]];
+        placements.push({ bottomLeft: at(0, 0), bottomRight: at(1, 0), topLeft: at(0, 1) });
+      }
+    });
+    result.push(placements);
+  }
+  await pdf.loadingTask.destroy();
+  return result;
+}
+
+/** Number of image XObjects in the file (an image with alpha counts twice). */
+export async function imageObjectCount(bytes) {
+  const { objects } = await allObjects(bytes);
+  return objects.filter(([, obj]) => obj?.dict?.get(PDFName.of('Subtype')) === PDFName.of('Image')).length;
 }
 
 /** Link destinations per output page: index of the target page, or null. */

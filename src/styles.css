@@ -424,6 +424,40 @@ button svg {
   color: rgb(28 34 48 / 45%);
 }
 
+.annotation-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* At the image's own bottom-right corner; it turns with the image. */
+.resize-handle {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  background: #fff;
+  cursor: nwse-resize;
+  display: none;
+}
+
+.annotation.is-sideways .resize-handle {
+  cursor: nesw-resize;
+}
+
+.annotation.is-selected .resize-handle,
+.annotation:focus-visible .resize-handle {
+  display: block;
+}
+
+.annotation.is-resizing {
+  cursor: nwse-resize;
+}
+
 .thumb-overlay {
   position: absolute;
   left: 0;
@@ -469,6 +503,12 @@ button svg {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.selection-label {
+  font-weight: 600;
+  color: var(--accent);
+  margin-right: 4px;
 }
 
 .field {

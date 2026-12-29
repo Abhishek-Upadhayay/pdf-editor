@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
-import { textLineOrigin } from '../geometry.js';
+import { bottomLeftCorner, textLineOrigin } from '../geometry.js';
 import { DEFAULT_TEXT_METRICS, parseHexColor, sanitizeText } from '../text.js';
 import {
   removeUnreachableObjects,
@@ -14,10 +14,11 @@ import {
  * @param {object} doc
  * @param {Array<{ sourceId: string, sourceIndex: number, rotation: number, annotations: object[] }>} doc.pages
  * @param {Map<string, { pdflibDoc: PDFDocument }>} doc.sources
+ * @param {Map<string, { bytes: Uint8Array }>} [doc.images] - PNG images by id
  * @param {{ lineHeight: number, baseline: number }} [doc.textMetrics] - as measured on screen
  * @returns {Promise<{ bytes: Uint8Array, replacedCharacters: number }>}
  */
-export async function buildPdf({ pages, sources, textMetrics = DEFAULT_TEXT_METRICS }) {
+export async function buildPdf({ pages, sources, images = new Map(), textMetrics = DEFAULT_TEXT_METRICS }) {
   if (pages.length === 0) throw new Error('The document has no pages to save.');
 
   const out = await PDFDocument.create();
@@ -39,7 +40,7 @@ export async function buildPdf({ pages, sources, textMetrics = DEFAULT_TEXT_METR
     indices.forEach((index, i) => copies.set(sourceTagKey(sourceId, index), copied[i]));
   }
 
-  const drawing = createAnnotationDrawer(out, textMetrics);
+  const drawing = createAnnotationDrawer(out, { images, textMetrics });
   const used = new Set();
   for (const page of pages) {
     const tag = sourceTagKey(page.sourceId, page.sourceIndex);
@@ -61,14 +62,29 @@ export async function buildPdf({ pages, sources, textMetrics = DEFAULT_TEXT_METR
 }
 
 /**
- * Draws annotations onto pages of `out`. Fonts are embedded once, on first
- * use. Annotations become part of the page content (they are "flattened"),
- * so every PDF viewer shows them.
+ * Draws annotations onto pages of `out`. Fonts and images are embedded
+ * once, on first use, however often they appear. Annotations become part of
+ * the page content (they are "flattened"), so every PDF viewer shows them.
  */
-function createAnnotationDrawer(out, textMetrics) {
+function createAnnotationDrawer(out, { images, textMetrics }) {
   let font = null;
   let charset = null;
+  const embeddedImages = new Map();
   const state = { replacedCharacters: 0 };
+
+  async function drawImage(pdfPage, annotation) {
+    const image = images.get(annotation.imageId);
+    if (!image) throw new Error(`Missing image ${annotation.imageId}.`);
+    if (!embeddedImages.has(image.id)) embeddedImages.set(image.id, await out.embedPng(image.bytes));
+    const corner = bottomLeftCorner(annotation);
+    pdfPage.drawImage(embeddedImages.get(image.id), {
+      x: corner.x,
+      y: corner.y,
+      width: annotation.width,
+      height: annotation.height,
+      rotate: degrees(annotation.rotation),
+    });
+  }
 
   async function drawText(pdfPage, annotation) {
     if (!annotation.text.trim()) return;
@@ -98,6 +114,7 @@ function createAnnotationDrawer(out, textMetrics) {
     },
     async draw(pdfPage, annotation) {
       if (annotation.type === 'text') await drawText(pdfPage, annotation);
+      else if (annotation.type === 'image') await drawImage(pdfPage, annotation);
     },
   };
 }

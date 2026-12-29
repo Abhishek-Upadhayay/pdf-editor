@@ -3,6 +3,7 @@
 // screenshot of the editor overlay (with the page canvas hidden), and in
 // PDF.js's rendering of the downloaded file reopened in the editor.
 import { expect, test } from '@playwright/test';
+import { encodePng } from '../test/fixtures.js';
 import { downloadPdf, files, openPdf, waitForPageCanvas, waitForThumbnails } from './helpers.js';
 
 // Tall enough for a whole fit-width page, so screenshots need no scrolling.
@@ -114,6 +115,37 @@ for (const { title, file, pages, index } of cases) {
     await waitForPageCanvas(page);
 
     await addRedText(page, 'Signed: Ada\nLovelace');
+    const onScreen = await overlayInk(page);
+    expect(onScreen).not.toBeNull();
+
+    await reopenDownload(page, pages, index);
+    expectSameBox(await canvasInk(page), onScreen);
+  });
+}
+
+/** A solid red 240×90 px image with a transparent margin. */
+function redStampPng() {
+  const width = 240;
+  const height = 90;
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 10; y < height - 10; y++) {
+    for (let x = 10; x < width - 10; x++) rgba.set([255, 0, 0, 255], (y * width + x) * 4);
+  }
+  return { name: 'stamp.png', mimeType: 'image/png', buffer: encodePng(width, height, rgba) };
+}
+
+for (const { title, file, pages, index } of cases) {
+  test(`images land where they were shown on ${title}`, async ({ page }) => {
+    await page.goto('/');
+    await openPdf(page, await file());
+    await waitForThumbnails(page, pages);
+    if (index > 0) await page.locator('.thumb-item').nth(index).click();
+    await waitForPageCanvas(page);
+
+    await page.locator('#input-signature').setInputFiles(redStampPng());
+    await expect(page.locator('.annotation-image img')).toHaveAttribute('src', /^blob:/);
+    await page.locator('#page-stage').click({ position: { x: 3, y: 3 } });
+    await expect(page.locator('.annotation.is-selected')).toHaveCount(0);
     const onScreen = await overlayInk(page);
     expect(onScreen).not.toBeNull();
 

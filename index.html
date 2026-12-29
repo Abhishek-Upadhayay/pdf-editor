@@ -43,8 +43,14 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>
           Add text
         </button>
+        <button type="button" id="btn-add-signature" title="Place a signature image (PNG, JPEG, WebP…) on this page" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-1 4-9 6-9s-1 9 1 9 3-5 4-5 1 4 3 4 2-2 4-2"/><path d="M3 21h18"/></svg>
+          Add signature
+        </button>
+        <input type="file" id="input-signature" accept="image/*" hidden />
       </div>
       <div class="toolbar-group selection-group" id="group-selection" role="group" aria-label="Selected item" hidden>
+        <span class="selection-label" id="selection-label"></span>
         <span class="selection-controls" id="text-controls">
           <label class="field">
             Size

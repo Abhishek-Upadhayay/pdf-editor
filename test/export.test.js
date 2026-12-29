@@ -1,10 +1,12 @@
 import { PDFDocument } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildPdf, outputFileName } from '../src/pdf/export.js';
-import { makeLabelledPdf } from './fixtures.js';
+import { makeLabelledPdf, makeSignaturePng } from './fixtures.js';
 import {
   decodedStreams,
   fileContainsText,
+  imageObjectCount,
+  imagePlacements,
   linkTargets,
   pageDictionaryCount,
   rotations,
@@ -153,6 +155,52 @@ describe('buildPdf with text annotations', () => {
     const { bytes } = await buildPdf({ pages, sources });
     const streams = await decodedStreams(bytes);
     expect(streams.some((s) => /\b1 0 0 rg\b/.test(s))).toBe(true);
+  });
+});
+
+describe('buildPdf with images', () => {
+  const images = new Map([['img1', { id: 'img1', bytes: makeSignaturePng() }]]);
+  const image = (props) => ({ id: 'i', type: 'image', imageId: 'img1', rotation: 0, width: 200, height: 75, ...props });
+  const round = (point) => point.map((v) => Math.round(v * 100) / 100);
+
+  async function exportImages(annotationsByPage) {
+    const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
+    const pages = annotationsByPage.map((annotations, i) => ({ ...page('a', i), annotations }));
+    return (await buildPdf({ pages, sources, images })).bytes;
+  }
+
+  it('paints the image box with its top-left corner at (x, y)', async () => {
+    const bytes = await exportImages([[image({ x: 100, y: 600 })]]);
+    const [[placement]] = await imagePlacements(bytes);
+    expect(round(placement.topLeft)).toEqual([100, 600]);
+    expect(round(placement.bottomLeft)).toEqual([100, 525]);
+    expect(round(placement.bottomRight)).toEqual([300, 525]);
+  });
+
+  it('turns the image with its annotation rotation', async () => {
+    const bytes = await exportImages([[image({ x: 100, y: 600, rotation: 90 })]]);
+    const [[placement]] = await imagePlacements(bytes);
+    // Reading direction +y, "down" +x: the top-left corner stays put.
+    expect(round(placement.topLeft)).toEqual([100, 600]);
+    expect(round(placement.bottomLeft)).toEqual([175, 600]);
+    expect(round(placement.bottomRight)).toEqual([175, 800]);
+  });
+
+  it('embeds an image once however many times it is placed', async () => {
+    const once = await exportImages([[image({ x: 100, y: 600 })]]);
+    const thrice = await exportImages([
+      [image({ x: 100, y: 600 }), image({ id: 'i2', x: 100, y: 300 })],
+      [image({ id: 'i3', x: 50, y: 50 })],
+    ]);
+    expect(await imageObjectCount(thrice)).toBe(await imageObjectCount(once));
+    const placements = await imagePlacements(thrice);
+    expect(placements.map((p) => p.length)).toEqual([2, 1]);
+  });
+
+  it('fails clearly if an image is missing', async () => {
+    const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
+    const pages = [{ ...page('a', 0), annotations: [image({ x: 0, y: 100, imageId: 'gone' })] }];
+    await expect(buildPdf({ pages, sources, images })).rejects.toThrow(/Missing image gone/);
   });
 });
 

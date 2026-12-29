@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bottomLeftCorner,
   clampBoxPosition,
+  maxScaleWithinBounds,
   offsetAlongAxes,
   screenRotation,
   textLineOrigin,
@@ -66,6 +67,23 @@ describe('viewportScale', () => {
   it('reads the scale from rotated and unrotated transforms', () => {
     expect(viewportScale({ transform: [2, 0, 0, -2, 0, 1584] })).toBe(2);
     expect(viewportScale({ transform: [0, 1.5, 1.5, 0, 0, 0] })).toBe(1.5);
+  });
+});
+
+describe('maxScaleWithinBounds', () => {
+  const bounds = { width: 500, height: 400 };
+  const size = { width: 100, height: 50 };
+
+  it('is limited by the nearest edge in the growth direction', () => {
+    // Room for 400 px to the right (4x) and 300 px down (6x).
+    expect(maxScaleWithinBounds({ left: 100, top: 100 }, size, 0, bounds)).toBe(4);
+  });
+
+  it('accounts for rotation', () => {
+    // Turned 90° clockwise it grows left (by height) and down (by width).
+    expect(maxScaleWithinBounds({ left: 100, top: 100 }, size, 90, bounds)).toBe(2);
+    // Upside down it grows left and up.
+    expect(maxScaleWithinBounds({ left: 300, top: 100 }, size, 180, bounds)).toBe(2);
   });
 });
 

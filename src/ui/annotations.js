@@ -1,9 +1,11 @@
-import { clampBoxPosition, screenRotation, viewportScale } from '../geometry.js';
-import { addAnnotation, nextId, removeAnnotation, updateAnnotation } from '../model.js';
+import { clampBoxPosition, maxScaleWithinBounds, screenRotation, viewportScale } from '../geometry.js';
+import { addAnnotation, displaySize, nextId, removeAnnotation, updateAnnotation } from '../model.js';
 import { TEXT_LINE_HEIGHT } from '../text.js';
 import { currentPage } from './viewer.js';
 
 const DRAG_THRESHOLD = 3; // CSS px a press must move before it becomes a drag
+const MIN_IMAGE_SIZE = 12; // CSS px, shortest side while resizing
+const DEFAULT_IMAGE_WIDTH = 180; // points (2.5 in), for a newly placed image
 
 /** Position, size and rotation of an annotation in a viewport's CSS pixels. */
 export function layoutAnnotation(annotation, page, viewport) {
@@ -75,7 +77,7 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
   layer.className = 'annotation-layer';
   stage.append(layer);
 
-  /** @type {Map<string, { el: HTMLElement, input?: HTMLTextAreaElement, rotation: number }>} */
+  /** @type {Map<string, { el: HTMLElement, input?: HTMLTextAreaElement, img?: HTMLImageElement, rotation: number }>} */
   const entries = new Map();
   /** Page and viewport the stage is currently laid out for. */
   let layout = null;
@@ -114,6 +116,17 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
       input.value = annotation.text;
       el.append(input);
       entry.input = input;
+    } else {
+      const img = document.createElement('img');
+      img.className = 'annotation-img';
+      img.alt = '';
+      img.draggable = false;
+      const handle = document.createElement('span');
+      handle.className = 'resize-handle';
+      handle.title = 'Drag to resize';
+      el.append(img, handle);
+      el.setAttribute('aria-label', 'Signature image');
+      entry.img = img;
     }
     return entry;
   }
@@ -132,6 +145,12 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
       }
       autosize(entry.input);
       entry.el.setAttribute('aria-label', `Text box: ${annotation.text || 'empty'}`);
+    } else {
+      const url = state.images.get(annotation.imageId)?.url;
+      if (url && entry.img.getAttribute('src') !== url) entry.img.src = url;
+      // The handle sits at the box's own bottom-right corner, wherever that
+      // ends up on screen.
+      entry.el.classList.toggle('is-sideways', box.rotation === 90 || box.rotation === 270);
     }
   }
 
@@ -237,6 +256,74 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     else sync(); // put it back
   }
 
+  // ---------- Resizing images ----------
+
+  let resize = null;
+
+  function startResize(event, id) {
+    const entry = entries.get(id);
+    resize = {
+      id,
+      entry,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      width: entry.el.offsetWidth,
+      height: entry.el.offsetHeight,
+      position: { left: parseFloat(entry.el.style.left), top: parseFloat(entry.el.style.top) },
+      factor: 1,
+    };
+    entry.el.setPointerCapture(event.pointerId);
+    entry.el.classList.add('is-resizing');
+  }
+
+  /** Limits a scale factor to the minimum size and the page bounds. */
+  function limitFactor(entry, position, width, height, factor) {
+    const min = MIN_IMAGE_SIZE / Math.min(width, height);
+    const max = maxScaleWithinBounds(position, { width, height }, entry.rotation, pageBounds());
+    return Math.max(Math.min(min, max), Math.min(factor, max));
+  }
+
+  function moveResize(event) {
+    const { entry, width, height, position } = resize;
+    // Pointer movement in the box's own (possibly rotated) axes.
+    const radians = (-entry.rotation * Math.PI) / 180;
+    const dx = event.clientX - resize.startX;
+    const dy = event.clientY - resize.startY;
+    const along = dx * Math.cos(radians) - dy * Math.sin(radians);
+    const down = dx * Math.sin(radians) + dy * Math.cos(radians);
+    // Keep the aspect ratio: follow whichever side grew more.
+    const wanted = Math.max((width + along) / width, (height + down) / height);
+    resize.factor = limitFactor(entry, position, width, height, wanted);
+    entry.el.style.width = `${width * resize.factor}px`;
+    entry.el.style.height = `${height * resize.factor}px`;
+  }
+
+  function commitSize(id, cssWidth, cssHeight) {
+    const scale = viewportScale(layout.viewport);
+    editPages((pages) => updateAnnotation(pages, id, { width: cssWidth / scale, height: cssHeight / scale }));
+  }
+
+  function endResize(event, commit) {
+    if (!resize || event.pointerId !== resize.pointerId) return false;
+    const { id, entry, width, height, factor } = resize;
+    resize = null;
+    entry.el.classList.remove('is-resizing');
+    if (commit && factor !== 1) commitSize(id, width * factor, height * factor);
+    else sync();
+    return true;
+  }
+
+  /** Grows or shrinks an image by `factor` from the keyboard. */
+  function scaleBy(id, factor) {
+    const entry = entries.get(id);
+    const position = { left: parseFloat(entry.el.style.left), top: parseFloat(entry.el.style.top) };
+    const width = entry.el.offsetWidth;
+    const height = entry.el.offsetHeight;
+    const limited = limitFactor(entry, position, width, height, factor);
+    commitSize(id, width * limited, height * limited);
+  }
+
   function nudge(id, dx, dy) {
     const entry = entries.get(id);
     const position = clampToPage(entry, {
@@ -258,10 +345,15 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     event.preventDefault(); // no native text selection or image drag
     select(id);
     el.focus({ preventScroll: true });
-    startDrag(event, id);
+    if (event.target.closest('.resize-handle')) startResize(event, id);
+    else startDrag(event, id);
   });
 
   layer.addEventListener('pointermove', (event) => {
+    if (resize && event.pointerId === resize.pointerId) {
+      moveResize(event);
+      return;
+    }
     if (!drag || event.pointerId !== drag.pointerId) return;
     const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
@@ -273,8 +365,8 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     drag.entry.el.style.top = `${drag.position.top}px`;
   });
 
-  layer.addEventListener('pointerup', (event) => endDrag(event, true));
-  layer.addEventListener('pointercancel', (event) => endDrag(event, false));
+  layer.addEventListener('pointerup', (event) => endResize(event, true) || endDrag(event, true));
+  layer.addEventListener('pointercancel', (event) => endResize(event, false) || endDrag(event, false));
 
   layer.addEventListener('dblclick', (event) => {
     const el = event.target.closest('.annotation-text');
@@ -323,6 +415,9 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
       event.preventDefault();
       select(null);
       el.blur();
+    } else if (['+', '=', '-'].includes(event.key) && el.classList.contains('annotation-image')) {
+      event.preventDefault();
+      scaleBy(id, event.key === '-' ? 1 / 1.1 : 1.1);
     } else if (ARROWS[event.key]) {
       event.preventDefault();
       // 1 pt per press, 10 pt with Shift, in screen directions.
@@ -385,6 +480,33 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
       const annotation = { id: nextId('a'), type: 'text', x, y, rotation: page.rotation, text: '', fontSize, color };
       editPages((pages) => addAnnotation(pages, page.id, annotation), { selectedAnnotationId: annotation.id });
       startEditing(annotation.id);
+    },
+
+    /**
+     * Places an image in the middle of the visible page, upright on screen,
+     * at most 2.5 in wide and 40% of the page.
+     * @param {{ id: string, width: number, height: number }} image - pixels
+     */
+    addImage(image) {
+      const page = currentPage(store.get());
+      if (!isReady(page)) return;
+      const scale = viewportScale(layout.viewport);
+      const width = Math.min(DEFAULT_IMAGE_WIDTH, displaySize(page).width * 0.4,
+        (displaySize(page).height * 0.4 * image.width) / image.height);
+      const height = (width * image.height) / image.width;
+      const center = visibleCenter();
+      const position = clampBoxPosition(
+        { left: center.x - (width * scale) / 2, top: center.y - (height * scale) / 2 },
+        { width: width * scale, height: height * scale },
+        0,
+        pageBounds(),
+      );
+      const [x, y] = layout.viewport.convertToPdfPoint(position.left, position.top);
+      const annotation = {
+        id: nextId('a'), type: 'image', imageId: image.id, x, y, rotation: page.rotation, width, height,
+      };
+      editPages((pages) => addAnnotation(pages, page.id, annotation), { selectedAnnotationId: annotation.id });
+      entries.get(annotation.id)?.el.focus({ preventScroll: true });
     },
 
     /** Removes the selected annotation, if any. */

@@ -16,6 +16,7 @@ import { createStore } from './store.js';
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, countUnsupported } from './text.js';
 import { createAnnotationLayer } from './ui/annotations.js';
 import { downloadBytes } from './ui/download.js';
+import { loadImageFile } from './ui/images.js';
 import { measureTextMetrics } from './ui/text-metrics.js';
 import { createThumbnails } from './ui/thumbnails.js';
 import { showToast } from './ui/toast.js';
@@ -36,6 +37,8 @@ const store = createStore({
   selectedAnnotationId: null,
   /** Size and color for the next text box; follows the last change. */
   textDefaults: { fontSize: 14, color: '#000000' },
+  /** @type {Map<string, { id: string, bytes: Uint8Array, url: string, width: number, height: number }>} */
+  images: new Map(),
 });
 
 // Measured once the annotation font has loaded; used when exporting text.
@@ -130,9 +133,12 @@ async function loadAndShow(files, mode) {
     sources: new Map(loaded.map((source) => [source.id, source])),
     pages: added,
     currentPageId: added[0].id,
+    selectedAnnotationId: null,
+    images: new Map(),
     dirty: false,
   });
   for (const source of state.sources.values()) source.pdfjsDoc.loadingTask.destroy();
+  for (const image of state.images.values()) URL.revokeObjectURL(image.url);
 }
 
 $('btn-open').addEventListener('click', () => openInput.click());
@@ -182,13 +188,14 @@ window.addEventListener('drop', (event) => {
 // ---------- Download ----------
 
 async function download() {
-  const { pages, sources, exporting } = store.get();
+  const { pages, sources, images, exporting } = store.get();
   if (exporting || pages.length === 0) return;
   store.set({ exporting: true });
   try {
     const { bytes, replacedCharacters } = await buildPdf({
       pages,
       sources,
+      images,
       textMetrics: await textMetrics,
     });
     downloadBytes(bytes, outputFileName(pages, sources));
@@ -294,6 +301,7 @@ function updateSelectionControls(state) {
   const annotation = selectedAnnotation(state);
   selectionGroup.hidden = !annotation;
   const isText = annotation?.type === 'text';
+  $('selection-label').textContent = isText ? 'Text' : 'Signature';
   textControls.hidden = !isText;
   textWarning.hidden = !isText || !charset || countUnsupported(annotation.text, charset) === 0;
   if (!isText) return;
@@ -370,11 +378,28 @@ const annotationLayer = createAnnotationLayer({
 });
 
 $('btn-add-text').addEventListener('click', () => annotationLayer.addText());
+
+const signatureInput = $('input-signature');
+$('btn-add-signature').addEventListener('click', () => signatureInput.click());
+signatureInput.addEventListener('change', async () => {
+  const [file] = signatureInput.files;
+  signatureInput.value = '';
+  if (!file) return;
+  try {
+    const image = await loadImageFile(file, nextId('img'));
+    store.set((state) => ({ images: new Map(state.images).set(image.id, image) }));
+    annotationLayer.addImage(image);
+  } catch (error) {
+    console.error(error);
+    showToast(error instanceof UserFacingError ? error.message : `Couldn't add “${file.name}”.`, { type: 'error' });
+  }
+});
 $('btn-delete-annotation').addEventListener('click', () => annotationLayer.removeSelected());
 
 function updateChrome(state) {
   const hasPages = state.pages.length > 0;
   $('btn-add-text').disabled = !hasPages;
+  $('btn-add-signature').disabled = !hasPages;
   $('empty-state').hidden = hasPages;
   $('page-stage').hidden = !hasPages;
   $('viewer-bar').hidden = !hasPages;

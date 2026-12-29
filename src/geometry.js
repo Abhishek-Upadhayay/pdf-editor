@@ -61,6 +61,35 @@ export function viewportScale(viewport) {
 }
 
 /**
+ * Corner offsets of a box after a CSS rotation around its top-left corner.
+ * @returns {Array<[number, number]>}
+ */
+function rotatedCorners({ width, height }, rotation) {
+  const [c, s] = cosSin(rotation);
+  return [
+    [0, 0],
+    [width, 0],
+    [0, height],
+    [width, height],
+  ].map(([px, py]) => [px * c - py * s, px * s + py * c]);
+}
+
+/**
+ * Largest factor a box can be scaled by, around its fixed top-left corner,
+ * while staying inside `bounds`.
+ */
+export function maxScaleWithinBounds({ left, top }, size, rotation, bounds) {
+  let limit = Infinity;
+  for (const [cx, cy] of rotatedCorners(size, rotation)) {
+    if (cx > 0) limit = Math.min(limit, (bounds.width - left) / cx);
+    if (cx < 0) limit = Math.min(limit, left / -cx);
+    if (cy > 0) limit = Math.min(limit, (bounds.height - top) / cy);
+    if (cy < 0) limit = Math.min(limit, top / -cy);
+  }
+  return Math.max(0, limit);
+}
+
+/**
  * Moves a box so it stays inside `bounds`. (left, top) is the box's own
  * top-left corner, which is also the origin of its CSS rotation.
  * @param {{ left: number, top: number }} position
@@ -68,14 +97,8 @@ export function viewportScale(viewport) {
  * @param {number} rotation - CSS rotation, clockwise degrees
  * @param {{ width: number, height: number }} bounds
  */
-export function clampBoxPosition({ left, top }, { width, height }, rotation, bounds) {
-  const [c, s] = cosSin(rotation);
-  const corners = [
-    [0, 0],
-    [width, 0],
-    [0, height],
-    [width, height],
-  ].map(([px, py]) => [px * c - py * s, px * s + py * c]);
+export function clampBoxPosition({ left, top }, size, rotation, bounds) {
+  const corners = rotatedCorners(size, rotation);
   const xs = corners.map(([px]) => px);
   const ys = corners.map(([, py]) => py);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
