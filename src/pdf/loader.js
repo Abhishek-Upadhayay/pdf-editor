@@ -61,7 +61,7 @@ export async function loadPdfFile(file, id) {
 
     return { id, name: file.name, pdfjsDoc, pdflibDoc, pages };
   } catch (error) {
-    await pdfjsDoc.destroy();
+    await loadingTask.destroy();
     throw describeLoadError(error, file.name);
   }
 }

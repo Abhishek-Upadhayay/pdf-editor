@@ -1,0 +1,96 @@
+// Helpers for checking exported PDFs: read text back with PDF.js and look
+// inside every object with pdf-lib.
+import { inflateSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef } from 'pdf-lib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+const standardFontDataUrl = fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url));
+
+export async function openWithPdfjs(bytes) {
+  return getDocument({ data: bytes.slice(), standardFontDataUrl, verbosity: 0 }).promise;
+}
+
+/** The text of each page, as PDF.js extracts it. */
+export async function textByPage(bytes) {
+  const pdf = await openWithPdfjs(bytes);
+  const result = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    result.push(content.items.map((item) => item.str).join(' '));
+  }
+  await pdf.loadingTask.destroy();
+  return result;
+}
+
+/** Each page's rotation as PDF.js reports it. */
+export async function rotations(bytes) {
+  const pdf = await openWithPdfjs(bytes);
+  const result = [];
+  for (let i = 1; i <= pdf.numPages; i++) result.push((await pdf.getPage(i)).rotate);
+  await pdf.loadingTask.destroy();
+  return result;
+}
+
+/** All indirect objects of a PDF, parsed by pdf-lib. */
+export async function allObjects(bytes) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  return { doc, objects: doc.context.enumerateIndirectObjects() };
+}
+
+/** How many page dictionaries the file contains, in the page tree or not. */
+export async function pageDictionaryCount(bytes) {
+  const { objects } = await allObjects(bytes);
+  return objects.filter(([, obj]) => obj instanceof PDFDict && obj.get(PDFName.of('Type')) === PDFName.of('Page')).length;
+}
+
+/** Decoded contents of every stream in the file, as latin1 strings. */
+export async function decodedStreams(bytes) {
+  const { objects } = await allObjects(bytes);
+  const out = [];
+  for (const [, obj] of objects) {
+    if (!(obj instanceof PDFRawStream)) continue;
+    const raw = Buffer.from(obj.getContents());
+    const filter = obj.dict.get(PDFName.of('Filter'));
+    let data = raw;
+    if (filter === PDFName.of('FlateDecode')) {
+      try {
+        data = inflateSync(raw);
+      } catch {
+        data = raw;
+      }
+    }
+    out.push(data.toString('latin1'));
+  }
+  return out;
+}
+
+/**
+ * True if `text` appears anywhere in the file's streams, as a literal string
+ * or hex-encoded (pdf-lib writes text as hex strings).
+ */
+export async function fileContainsText(bytes, text) {
+  const hex = Buffer.from(text, 'latin1').toString('hex').toUpperCase();
+  const streams = await decodedStreams(bytes);
+  return streams.some((s) => s.includes(text) || s.toUpperCase().includes(hex));
+}
+
+/** Link destinations per output page: index of the target page, or null. */
+export async function linkTargets(bytes) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const refs = doc.getPages().map((p) => p.ref);
+  return doc.getPages().map((page) => {
+    const annots = page.node.lookup(PDFName.of('Annots'));
+    if (!(annots instanceof PDFArray)) return [];
+    const targets = [];
+    for (let i = 0; i < annots.size(); i++) {
+      const annot = annots.lookup(i, PDFDict);
+      if (annot.get(PDFName.of('Subtype')) !== PDFName.of('Link')) continue;
+      const dest = annot.lookup(PDFName.of('Dest'));
+      const target = dest instanceof PDFArray ? dest.get(0) : null;
+      targets.push(target instanceof PDFRef ? refs.indexOf(target) : null);
+    }
+    return targets;
+  });
+}

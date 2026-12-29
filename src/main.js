@@ -1,7 +1,9 @@
 import { createPagesFromSource, nextId } from './model.js';
+import { buildPdf, outputFileName } from './pdf/export.js';
 import { loadPdfFile } from './pdf/loader.js';
 import { UserFacingError } from './pdf/validate.js';
 import { createStore } from './store.js';
+import { downloadBytes } from './ui/download.js';
 import { createThumbnails } from './ui/thumbnails.js';
 import { showToast } from './ui/toast.js';
 import { createViewer } from './ui/viewer.js';
@@ -14,7 +16,15 @@ const store = createStore({
   pages: [],
   currentPageId: null,
   zoom: { mode: 'fit', value: 1 },
+  /** True when there are edits that haven't been downloaded. */
+  dirty: false,
+  exporting: false,
 });
+
+/** Applies an edit to the page list and marks the document as changed. */
+function editPages(update, extra = {}) {
+  store.set((state) => ({ pages: update(state.pages), dirty: true, ...extra }));
+}
 
 function getPdfPage(page) {
   const source = store.get().sources.get(page.sourceId);
@@ -31,6 +41,12 @@ let openQueue = Promise.resolve();
 function openFiles(fileList) {
   const files = [...fileList];
   if (files.length === 0) return openQueue;
+  if (
+    store.get().dirty &&
+    !window.confirm('Open another file? Changes you haven\'t downloaded will be lost.')
+  ) {
+    return openQueue;
+  }
   openQueue = openQueue.then(() => loadAndShow(files));
   return openQueue;
 }
@@ -60,9 +76,38 @@ async function loadAndShow(files) {
     sources: new Map(loaded.map((source) => [source.id, source])),
     pages,
     currentPageId: pages[0].id,
+    dirty: false,
   });
-  for (const source of old.values()) source.pdfjsDoc.destroy();
+  for (const source of old.values()) source.pdfjsDoc.loadingTask.destroy();
 }
+
+// ---------- Download ----------
+
+async function download() {
+  const { pages, sources, exporting } = store.get();
+  if (exporting || pages.length === 0) return;
+  store.set({ exporting: true });
+  try {
+    const bytes = await buildPdf({ pages, sources });
+    downloadBytes(bytes, outputFileName(pages, sources));
+    // Edits made while the file was being built are still unsaved.
+    store.set((state) => ({ dirty: state.pages === pages ? false : state.dirty }));
+  } catch (error) {
+    console.error(error);
+    showToast('Couldn\'t create the PDF. Your edits are still here; try again.', { type: 'error' });
+  } finally {
+    store.set({ exporting: false });
+  }
+}
+
+const downloadButton = $('btn-download');
+downloadButton.addEventListener('click', download);
+
+window.addEventListener('beforeunload', (event) => {
+  if (!store.get().dirty) return;
+  event.preventDefault();
+  event.returnValue = ''; // required by older browsers to show the prompt
+});
 
 $('btn-open').addEventListener('click', () => openInput.click());
 $('btn-open-empty').addEventListener('click', () => openInput.click());
@@ -130,6 +175,8 @@ function updateChrome(state) {
   $('page-stage').hidden = !hasPages;
   $('viewer-bar').hidden = !hasPages;
   $('workspace').classList.toggle('is-empty', !hasPages);
+  downloadButton.disabled = !hasPages || state.exporting;
+  downloadButton.setAttribute('aria-busy', String(state.exporting));
   const first = state.sources.values().next().value;
   document.title = first ? `${first.name} – PDF Editor` : 'PDF Editor';
 }

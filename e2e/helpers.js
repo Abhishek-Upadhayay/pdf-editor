@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import {
   makeEncryptedPdf,
@@ -54,3 +55,18 @@ export async function waitForPageCanvas(page) {
 }
 
 export const pageLabel = (page) => page.locator('#page-label');
+
+/** Clicks Download and returns the saved file's name and bytes. */
+export async function downloadPdf(page) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download' }).click(),
+  ]);
+  const bytes = new Uint8Array(await readFile(await download.path()));
+  return { name: download.suggestedFilename(), bytes };
+}
+
+/** Labels of the pages in the downloaded file, e.g. ["Page 2", "Page 1"]. */
+export function pageLabels(texts) {
+  return texts.map((text) => text.match(/(Page|Appendix|Mixed) \d+/)?.[0] ?? '?');
+}

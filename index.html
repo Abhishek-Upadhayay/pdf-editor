@@ -20,7 +20,12 @@
       <div class="toolbar-group" id="group-page"></div>
       <div class="toolbar-group" id="group-insert"></div>
       <div class="toolbar-spacer"></div>
-      <div class="toolbar-group" id="group-output"></div>
+      <div class="toolbar-group" id="group-output">
+        <button type="button" class="primary" id="btn-download" title="Download the edited PDF" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          Download
+        </button>
+      </div>
       <input type="file" id="input-open" accept="application/pdf,.pdf" multiple hidden />
     </header>
 
