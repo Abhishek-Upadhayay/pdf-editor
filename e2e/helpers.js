@@ -1,0 +1,56 @@
+import { expect } from '@playwright/test';
+import {
+  makeEncryptedPdf,
+  makeLabelledPdf,
+  makeMixedPdf,
+  makeSignaturePng,
+} from '../test/fixtures.js';
+
+export const files = {
+  letter: async () => ({ name: 'letter.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeLabelledPdf({ pages: 4, prefix: 'Page' })) }),
+  appendix: async () => ({ name: 'appendix.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeLabelledPdf({ pages: 2, prefix: 'Appendix' })) }),
+  mixed: async () => ({ name: 'mixed.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeMixedPdf()) }),
+  encrypted: async () => ({ name: 'locked.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeEncryptedPdf()) }),
+  notPdf: async () => ({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('just some text') }),
+  signature: async () => ({ name: 'signature.png', mimeType: 'image/png', buffer: makeSignaturePng() }),
+};
+
+/** Collects console errors and uncaught exceptions; the test fails on any. */
+export function trackErrors(page) {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`);
+  });
+  return errors;
+}
+
+export async function openPdf(page, ...payloads) {
+  await page.locator('#input-open').setInputFiles(payloads);
+}
+
+/** Waits until every thumbnail image has been rendered. */
+export async function waitForThumbnails(page, count) {
+  await expect(page.locator('.thumb-item')).toHaveCount(count);
+  await expect(page.locator('.thumb-image[src]')).toHaveCount(count);
+}
+
+/** Waits until the main canvas exists and has non-white pixels. */
+export async function waitForPageCanvas(page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const canvas = document.querySelector('#page-stage canvas');
+        if (!canvas || canvas.width === 0) return false;
+        const ctx = canvas.getContext('2d');
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < data.length; i += 4 * 97) {
+          if (data[i] < 250 || data[i + 1] < 250 || data[i + 2] < 250) return true;
+        }
+        return false;
+      }),
+    )
+    .toBe(true);
+}
+
+export const pageLabel = (page) => page.locator('#page-label');

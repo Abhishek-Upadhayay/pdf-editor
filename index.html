@@ -11,15 +11,21 @@
   <body>
     <header class="toolbar" role="toolbar" aria-label="Document tools">
       <div class="brand">PDF Editor</div>
-      <div class="toolbar-group" id="group-file"></div>
+      <div class="toolbar-group" id="group-file">
+        <button type="button" id="btn-open" title="Open a PDF (replaces the current document)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          Open
+        </button>
+      </div>
       <div class="toolbar-group" id="group-page"></div>
       <div class="toolbar-group" id="group-insert"></div>
       <div class="toolbar-spacer"></div>
       <div class="toolbar-group" id="group-output"></div>
+      <input type="file" id="input-open" accept="application/pdf,.pdf" multiple hidden />
     </header>
 
     <main class="workspace" id="workspace">
-      <aside class="sidebar" aria-label="Pages">
+      <aside class="sidebar" id="sidebar" aria-label="Pages">
         <ol class="thumbnails" id="thumbnails"></ol>
       </aside>
 
@@ -28,14 +34,40 @@
           <div class="empty-state" id="empty-state">
             <h1>Edit a PDF in your browser</h1>
             <p>Your files stay on this device. Nothing is uploaded.</p>
-            <div class="empty-actions" id="empty-actions"></div>
+            <div class="empty-actions">
+              <button type="button" class="primary" id="btn-open-empty">Choose a PDF</button>
+            </div>
+            <p class="empty-hint">or drop PDF files anywhere on this page</p>
           </div>
           <div class="page-stage" id="page-stage" hidden></div>
         </div>
-        <footer class="viewer-bar" id="viewer-bar" hidden></footer>
+        <footer class="viewer-bar" id="viewer-bar" hidden>
+          <div class="viewer-bar-group">
+            <button type="button" class="icon-only" id="btn-prev" aria-label="Previous page" title="Previous page (Page Up)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <span class="viewer-bar-label" id="page-label" aria-live="polite"></span>
+            <button type="button" class="icon-only" id="btn-next" aria-label="Next page" title="Next page (Page Down)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+          <div class="viewer-bar-group">
+            <button type="button" class="icon-only" id="btn-zoom-out" aria-label="Zoom out" title="Zoom out">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+            </button>
+            <span class="viewer-bar-label zoom-label" id="zoom-label"></span>
+            <button type="button" class="icon-only" id="btn-zoom-in" aria-label="Zoom in" title="Zoom in">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            <button type="button" id="btn-fit" title="Fit page width">Fit width</button>
+          </div>
+        </footer>
       </section>
     </main>
 
+    <div class="drop-overlay" id="drop-overlay" hidden>
+      <div class="drop-overlay-message" id="drop-overlay-message">Drop PDF files to open them</div>
+    </div>
     <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
