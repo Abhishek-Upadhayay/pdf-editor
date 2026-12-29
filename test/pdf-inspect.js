@@ -82,7 +82,7 @@ export async function textItems(bytes) {
   const result = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const content = await (await pdf.getPage(i)).getTextContent();
-    result.push(content.items.filter((item) => item.str.trim()).map(({ str, transform }) => ({ str, transform })));
+    result.push(content.items.filter((item) => item.str.trim()).map(({ str, transform, width, fontName }) => ({ str, transform, width, fontName })));
   }
   await pdf.loadingTask.destroy();
   return result;

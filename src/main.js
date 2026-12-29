@@ -8,14 +8,25 @@ import {
   rotatePage,
   updateAnnotation,
 } from './model.js';
+import '@fontsource/tinos/400.css';
+import '@fontsource/tinos/400-italic.css';
+import '@fontsource/tinos/700.css';
+import '@fontsource/tinos/700-italic.css';
+import '@fontsource/cousine/400.css';
+import '@fontsource/cousine/400-italic.css';
+import '@fontsource/cousine/700.css';
+import '@fontsource/cousine/700-italic.css';
+import { inspectTextRegion } from './pdf/edit-text.js';
 import { buildPdf, outputFileName } from './pdf/export.js';
 import { loadHelveticaCharset } from './pdf/fonts.js';
 import { loadPdfFile } from './pdf/loader.js';
+import { createPreviewCache } from './pdf/preview.js';
 import { UserFacingError } from './pdf/validate.js';
 import { createStore } from './store.js';
-import { MAX_FONT_SIZE, MIN_FONT_SIZE, countUnsupported } from './text.js';
+import { DEFAULT_FONT, MAX_FONT_SIZE, MIN_FONT_SIZE, countUnsupported, describeFont, fontName } from './text.js';
 import { createAnnotationLayer } from './ui/annotations.js';
 import { downloadBytes } from './ui/download.js';
+import { createExistingTextLayer } from './ui/existing-text.js';
 import { loadImageFile } from './ui/images.js';
 import { measureTextMetrics } from './ui/text-metrics.js';
 import { createThumbnails } from './ui/thumbnails.js';
@@ -35,14 +46,20 @@ const store = createStore({
   exporting: false,
   /** Annotation selected on the current page, or null. */
   selectedAnnotationId: null,
-  /** Size and color for the next text box; follows the last change. */
-  textDefaults: { fontSize: 14, color: '#000000' },
+  /** Font, size and color for the next text box; follows the last change. */
+  textDefaults: { fontSize: 14, color: '#000000', font: DEFAULT_FONT },
+  /** "Edit text" mode: text already in the PDF can be clicked and changed. */
+  editingText: false,
   /** @type {Map<string, { id: string, bytes: Uint8Array, url: string, width: number, height: number }>} */
   images: new Map(),
 });
 
-// Measured once the annotation font has loaded; used when exporting text.
+// Measured once the annotation fonts have loaded; used when exporting text.
 const textMetrics = measureTextMetrics();
+let measuredMetrics = null;
+textMetrics.then((metrics) => {
+  measuredMetrics = metrics;
+});
 const helveticaCharset = loadHelveticaCharset();
 
 /**
@@ -59,11 +76,12 @@ function editPages(update, extra = {}) {
 
 const currentIndex = (state) => state.pages.findIndex((p) => p.id === state.currentPageId);
 
-function getPdfPage(page) {
-  const source = store.get().sources.get(page.sourceId);
-  if (!source) return Promise.reject(new Error(`Document ${page.sourceId} is closed.`));
-  return source.pdfjsDoc.getPage(page.sourceIndex + 1);
-}
+// Pages with edited text are shown from copies with the original removed.
+const previews = createPreviewCache({ getSource: (id) => store.get().sources.get(id) });
+const getPdfPage = (page) => previews.getPage(page);
+store.subscribe((state, prev) => {
+  if (state.pages !== prev.pages) previews.prune(new Set(state.pages.map((page) => page.id)));
+});
 
 // ---------- Opening and adding files ----------
 
@@ -189,6 +207,8 @@ window.addEventListener('drop', (event) => {
 // ---------- Download ----------
 
 async function download() {
+  // Finish typing first, and drop text that was opened but not changed.
+  annotationLayer.settle();
   const { pages, sources, images, exporting } = store.get();
   if (exporting || pages.length === 0) return;
   store.set({ exporting: true });
@@ -279,6 +299,10 @@ function updatePageButtons(state) {
 
 const selectionGroup = $('group-selection');
 const textControls = $('text-controls');
+const fontFamilyInput = $('input-font-family');
+const boldButton = $('btn-bold');
+const italicButton = $('btn-italic');
+const restoreButton = $('btn-restore-text');
 const fontSizeInput = $('input-font-size');
 const colorInput = $('input-text-color');
 const textWarning = $('text-warning');
@@ -298,18 +322,48 @@ function updateSelected(patch) {
   if (id) editPages((pages) => updateAnnotation(pages, id, patch));
 }
 
+/** Sizes from existing text can have many decimals; show one. */
+const shownSize = (size) => String(Math.round(size * 10) / 10);
+
 function updateSelectionControls(state) {
   const annotation = selectedAnnotation(state);
   selectionGroup.hidden = !annotation;
   const isText = annotation?.type === 'text';
-  $('selection-label').textContent = isText ? 'Text' : 'Signature';
+  const isReplacement = Boolean(annotation?.replaces);
+  $('selection-label').textContent = isReplacement ? 'Edited text' : isText ? 'Text' : 'Signature';
   textControls.hidden = !isText;
+  restoreButton.hidden = !isReplacement;
   textWarning.hidden = !isText || !charset || countUnsupported(annotation.text, charset) === 0;
   if (!isText) return;
+  const font = describeFont(annotation.font);
+  fontFamilyInput.value = font.family;
+  boldButton.setAttribute('aria-pressed', String(font.bold));
+  italicButton.setAttribute('aria-pressed', String(font.italic));
   // Don't overwrite what the user is typing in the size field.
-  if (document.activeElement !== fontSizeInput) fontSizeInput.value = String(annotation.fontSize);
+  if (document.activeElement !== fontSizeInput) fontSizeInput.value = shownSize(annotation.fontSize);
   if (colorInput.value !== annotation.color) colorInput.value = annotation.color;
 }
+
+/** Changes the selected text's font, and the font of the next text box. */
+function changeFont(change) {
+  const annotation = selectedAnnotation(store.get());
+  if (annotation?.type !== 'text') return;
+  const current = describeFont(annotation.font);
+  const next = fontName(change.family ?? current.family, {
+    bold: change.bold ?? current.bold,
+    italic: change.italic ?? current.italic,
+  });
+  updateSelected({ font: next });
+  store.set((state) => ({ textDefaults: { ...state.textDefaults, font: next } }));
+}
+
+fontFamilyInput.addEventListener('change', () => changeFont({ family: fontFamilyInput.value }));
+boldButton.addEventListener('click', () => changeFont({ bold: boldButton.getAttribute('aria-pressed') !== 'true' }));
+italicButton.addEventListener('click', () => changeFont({ italic: italicButton.getAttribute('aria-pressed') !== 'true' }));
+restoreButton.addEventListener('click', () => {
+  annotationLayer.restoreSelected();
+  showToast('Original text restored.');
+});
 
 fontSizeInput.addEventListener('input', () => {
   const size = Number(fontSizeInput.value);
@@ -320,7 +374,7 @@ fontSizeInput.addEventListener('input', () => {
 fontSizeInput.addEventListener('change', () => {
   // Show the size actually in use if the typed value was out of range.
   const annotation = selectedAnnotation(store.get());
-  if (annotation?.type === 'text') fontSizeInput.value = String(annotation.fontSize);
+  if (annotation?.type === 'text') fontSizeInput.value = shownSize(annotation.fontSize);
 });
 colorInput.addEventListener('input', () => {
   updateSelected({ color: colorInput.value });
@@ -369,6 +423,13 @@ const viewer = createViewer({
   },
 });
 
+// Created before the annotation layer, so its outlines sit underneath.
+const existingText = createExistingTextLayer({
+  stage: $('page-stage'),
+  viewer,
+  onPick: (item) => annotationLayer.editExisting(item),
+});
+
 const annotationLayer = createAnnotationLayer({
   store,
   stage: $('page-stage'),
@@ -376,6 +437,28 @@ const annotationLayer = createAnnotationLayer({
   viewer,
   editPages,
   getTextDefaults: () => store.get().textDefaults,
+  getTextMetrics: () => measuredMetrics,
+  notify: (message) => showToast(message),
+  // Existing text is looked up in the original file, the same content the
+  // download starts from.
+  inspectExistingText: (page, region) => {
+    const source = store.get().sources.get(page.sourceId);
+    return inspectTextRegion(source.pdflibDoc.getPage(page.sourceIndex), region);
+  },
+});
+
+const editTextButton = $('btn-edit-text');
+let editTextTipShown = false;
+editTextButton.addEventListener('click', () => store.set((state) => ({ editingText: !state.editingText })));
+store.subscribe((state, prev) => {
+  if (state.editingText === prev.editingText) return;
+  existingText.setEnabled(state.editingText);
+  annotationLayer.setEditTextMode(state.editingText);
+  editTextButton.setAttribute('aria-pressed', String(state.editingText));
+  if (state.editingText && !editTextTipShown) {
+    editTextTipShown = true;
+    showToast('Click any text on the page to change it. Press Escape or click Edit text again when you\'re done.');
+  }
 });
 
 $('btn-add-text').addEventListener('click', () => annotationLayer.addText());
@@ -400,6 +483,7 @@ $('btn-delete-annotation').addEventListener('click', () => annotationLayer.remov
 function updateChrome(state) {
   const hasPages = state.pages.length > 0;
   $('btn-add-text').disabled = !hasPages;
+  editTextButton.disabled = !hasPages;
   $('btn-add-signature').disabled = !hasPages;
   $('empty-state').hidden = hasPages;
   $('page-stage').hidden = !hasPages;
@@ -424,6 +508,10 @@ const isTyping = (target) =>
 
 window.addEventListener('keydown', (event) => {
   if (isTyping(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === 'Escape' && store.get().editingText && !event.target.closest?.('.annotation')) {
+    store.set({ editingText: false });
+    return;
+  }
   if (event.key === 'PageDown') {
     event.preventDefault();
     viewer.goTo(1);

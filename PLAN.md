@@ -151,8 +151,31 @@ Each step: implement, add unit tests, check in a real browser, commit.
 - Reordering by drag-and-drop uses HTML5 drag events, which many touch
   browsers don't support. The Move earlier/later buttons work everywhere.
 
+## V1.1: Edit existing text
+
+Added after V1 at the user's request.
+
+- **Erase, then replace.** Clicking existing text creates a replacement text
+  box that remembers the region it replaces. On export (and for the
+  on-screen preview), the characters in that region are removed from the
+  content stream and the replacement is drawn in their place.
+- **Removal is exact.** The content stream is parsed with byte offsets. Text
+  operators are interpreted with full text state, so every glyph's position
+  and bytes are known. Removed glyphs become TJ offsets of the same width,
+  so every other character stays put. Unchanged bytes are copied as they
+  were.
+- **Forms are copied, not changed.** Text inside a form XObject is edited
+  in a copy, under a new name, used only by the one `Do` that showed it.
+- **Fonts.** Replacements use the closest standard font (by name and
+  descriptor flags). On screen they're shown in Liberation Sans, Tinos or
+  Cousine, which have the same widths as Helvetica, Times and Courier.
+- **Honest refusals.** Invisible (OCR) text, clipping text, vertical text and
+  unreadable fonts aren't editable, and the app says why.
+
 ## Candidates for V2
 
 Undo and redo, multi-page selection, click-to-place text, more fonts (a
-Unicode font through fontkit), drawn signatures, signature background
-removal, page duplication, blank pages, insert at position.
+Unicode font through fontkit), reusing a PDF's own embedded font for edited
+text when it has the needed glyphs, editing a paragraph as one block,
+drawn signatures, signature background removal, page duplication, blank
+pages, insert at position.

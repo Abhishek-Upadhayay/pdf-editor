@@ -1,4 +1,5 @@
 import { displaySize } from '../model.js';
+import { contentKey } from '../pdf/preview.js';
 
 /** CSS pixels per PDF point: 100% zoom shows the page at its physical size. */
 export const CSS_UNITS = 96 / 72;
@@ -87,7 +88,7 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
     viewport = next;
     stage.style.width = `${next.width}px`;
     stage.style.height = `${next.height}px`;
-    for (const listener of viewportListeners) listener(viewport, page);
+    for (const listener of viewportListeners) listener(viewport, page, pdfPage);
 
     const ratio = Math.min(
       window.devicePixelRatio || 1,
@@ -168,7 +169,9 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
     if (
       page?.id !== before?.id ||
       page?.rotation !== before?.rotation ||
-      state.zoom !== prevState.zoom
+      state.zoom !== prevState.zoom ||
+      // Edits to existing text change what the canvas shows.
+      (page && before && contentKey(page) !== contentKey(before))
     ) {
       if (page?.id !== before?.id) scroll.scrollTo({ top: 0, left: 0 });
       scheduleRender();
@@ -194,6 +197,7 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
     goTo,
     /** The current page's viewport (CSS pixels), or null if none. */
     getViewport: () => viewport,
+    /** Called with (viewport, page, pdfPage) each time the page is laid out. */
     onViewportChange(listener) {
       viewportListeners.add(listener);
       return () => viewportListeners.delete(listener);
