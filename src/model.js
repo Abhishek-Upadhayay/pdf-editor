@@ -63,6 +63,27 @@ export function rotatePage(pages, pageId, delta) {
 }
 
 /**
+ * Removes a page. The last remaining page can't be removed: a PDF needs at
+ * least one page, so the same array comes back.
+ */
+export function deletePage(pages, pageId) {
+  if (pages.length <= 1) return pages;
+  const result = pages.filter((page) => page.id !== pageId);
+  return result.length === pages.length ? pages : result;
+}
+
+/**
+ * The page to show after `pageId` is deleted: the one that takes its place,
+ * or the new last page if it was last.
+ */
+export function pageAfterDeletion(pages, pageId) {
+  const index = pages.findIndex((page) => page.id === pageId);
+  const remaining = pages.filter((page) => page.id !== pageId);
+  if (remaining.length === 0) return null;
+  return remaining[Math.min(Math.max(index, 0), remaining.length - 1)].id;
+}
+
+/**
  * Converts a drop position ("insert before item i", 0..length) into the
  * final index of the moved item, which is one less when moving down past
  * its own slot.

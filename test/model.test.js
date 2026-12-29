@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   createPagesFromSource,
+  deletePage,
   displaySize,
   dropIndexToTarget,
   movePage,
   normalizeRotation,
+  pageAfterDeletion,
   rotatePage,
 } from '../src/model.js';
 
@@ -74,6 +76,38 @@ describe('rotatePage', () => {
     expect(right[0]).toBe(pages[0]); // untouched pages keep their identity
     expect(rotatePage(pages, 'a', -90)[0].rotation).toBe(270);
     expect(rotatePage([{ id: 'c', rotation: 270 }], 'c', 90)[0].rotation).toBe(0);
+  });
+});
+
+describe('deletePage', () => {
+  const pages = makePages('a', 'b', 'c');
+
+  it('removes the page', () => {
+    expect(ids(deletePage(pages, 'b'))).toEqual(['a', 'c']);
+    expect(ids(pages)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps the last remaining page and ignores unknown ids', () => {
+    const single = makePages('only');
+    expect(deletePage(single, 'only')).toBe(single);
+    expect(deletePage(pages, 'missing')).toBe(pages);
+  });
+});
+
+describe('pageAfterDeletion', () => {
+  const pages = makePages('a', 'b', 'c');
+
+  it('picks the page that moves into the deleted slot', () => {
+    expect(pageAfterDeletion(pages, 'a')).toBe('b');
+    expect(pageAfterDeletion(pages, 'b')).toBe('c');
+  });
+
+  it('picks the new last page when the last one is deleted', () => {
+    expect(pageAfterDeletion(pages, 'c')).toBe('b');
+  });
+
+  it('returns null when nothing is left', () => {
+    expect(pageAfterDeletion(makePages('a'), 'a')).toBe(null);
   });
 });
 

@@ -1,4 +1,11 @@
-import { createPagesFromSource, movePage, nextId, rotatePage } from './model.js';
+import {
+  createPagesFromSource,
+  deletePage,
+  movePage,
+  nextId,
+  pageAfterDeletion,
+  rotatePage,
+} from './model.js';
 import { buildPdf, outputFileName } from './pdf/export.js';
 import { loadPdfFile } from './pdf/loader.js';
 import { UserFacingError } from './pdf/validate.js';
@@ -160,6 +167,7 @@ const pageButtons = {
   rotateRight: $('btn-rotate-right'),
   moveUp: $('btn-move-up'),
   moveDown: $('btn-move-down'),
+  delete: $('btn-delete-page'),
 };
 
 function rotateCurrentPage(delta) {
@@ -169,6 +177,19 @@ function rotateCurrentPage(delta) {
 
 pageButtons.rotateLeft.addEventListener('click', () => rotateCurrentPage(-90));
 pageButtons.rotateRight.addEventListener('click', () => rotateCurrentPage(90));
+
+function deleteCurrentPage() {
+  const state = store.get();
+  const index = currentIndex(state);
+  if (index === -1 || state.pages.length <= 1) return;
+  const id = state.currentPageId;
+  editPages((pages) => deletePage(pages, id), {
+    currentPageId: pageAfterDeletion(state.pages, id),
+  });
+  showToast(`Deleted page ${index + 1}.`);
+}
+
+pageButtons.delete.addEventListener('click', deleteCurrentPage);
 
 function moveCurrentPage(offset) {
   const state = store.get();
@@ -186,6 +207,9 @@ function updatePageButtons(state) {
   pageButtons.rotateRight.disabled = index === -1;
   pageButtons.moveUp.disabled = index <= 0;
   pageButtons.moveDown.disabled = index === -1 || index >= state.pages.length - 1;
+  const onlyPage = state.pages.length === 1;
+  pageButtons.delete.disabled = index === -1 || onlyPage;
+  pageButtons.delete.title = onlyPage ? 'A PDF needs at least one page' : 'Delete page';
 }
 
 // ---------- Views ----------
