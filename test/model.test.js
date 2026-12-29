@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { createPagesFromSource, displaySize, normalizeRotation } from '../src/model.js';
+import {
+  createPagesFromSource,
+  displaySize,
+  dropIndexToTarget,
+  movePage,
+  normalizeRotation,
+} from '../src/model.js';
+
+const ids = (pages) => pages.map((p) => p.id);
+const makePages = (...names) => names.map((id) => ({ id }));
 
 describe('normalizeRotation', () => {
   it.each([
@@ -28,6 +37,47 @@ describe('createPagesFromSource', () => {
     expect(pages[0]).toMatchObject({ sourceId: 's1', sourceIndex: 0, rotation: 0, width: 612, height: 792, annotations: [] });
     expect(pages[1]).toMatchObject({ sourceId: 's1', sourceIndex: 1, rotation: 270 });
     expect(pages[0].id).not.toBe(pages[1].id);
+  });
+});
+
+describe('movePage', () => {
+  const pages = makePages('a', 'b', 'c', 'd');
+
+  it('moves a page down or up to the given final index', () => {
+    expect(ids(movePage(pages, 'a', 2))).toEqual(['b', 'c', 'a', 'd']);
+    expect(ids(movePage(pages, 'd', 0))).toEqual(['d', 'a', 'b', 'c']);
+    expect(ids(movePage(pages, 'b', 3))).toEqual(['a', 'c', 'd', 'b']);
+  });
+
+  it('clamps the target and leaves the input untouched', () => {
+    expect(ids(movePage(pages, 'b', 99))).toEqual(['a', 'c', 'd', 'b']);
+    expect(ids(movePage(pages, 'c', -5))).toEqual(['c', 'a', 'b', 'd']);
+    expect(ids(pages)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('returns the same array when nothing moves', () => {
+    expect(movePage(pages, 'b', 1)).toBe(pages);
+    expect(movePage(pages, 'missing', 0)).toBe(pages);
+  });
+});
+
+describe('dropIndexToTarget', () => {
+  it('accounts for the slot the dragged item leaves behind', () => {
+    // Dragging item 1 to "before item 3" ends at index 2.
+    expect(dropIndexToTarget(1, 3)).toBe(2);
+    // Dragging item 3 to "before item 1" ends at index 1.
+    expect(dropIndexToTarget(3, 1)).toBe(1);
+    // Dropping right before or after itself is a no-op.
+    expect(dropIndexToTarget(2, 2)).toBe(2);
+    expect(dropIndexToTarget(2, 3)).toBe(2);
+    // After the last item.
+    expect(dropIndexToTarget(0, 4)).toBe(3);
+  });
+
+  it('agrees with movePage', () => {
+    const pages = makePages('a', 'b', 'c', 'd');
+    const target = dropIndexToTarget(0, 4);
+    expect(ids(movePage(pages, 'a', target))).toEqual(['b', 'c', 'd', 'a']);
   });
 });
 

@@ -1,4 +1,4 @@
-import { createPagesFromSource, nextId } from './model.js';
+import { createPagesFromSource, movePage, nextId } from './model.js';
 import { buildPdf, outputFileName } from './pdf/export.js';
 import { loadPdfFile } from './pdf/loader.js';
 import { UserFacingError } from './pdf/validate.js';
@@ -21,10 +21,19 @@ const store = createStore({
   exporting: false,
 });
 
-/** Applies an edit to the page list and marks the document as changed. */
+/**
+ * Applies an edit to the page list and marks the document as changed.
+ * An update that returns the same array is a no-op.
+ */
 function editPages(update, extra = {}) {
-  store.set((state) => ({ pages: update(state.pages), dirty: true, ...extra }));
+  store.set((state) => {
+    const pages = update(state.pages);
+    if (pages === state.pages) return null;
+    return { pages, dirty: true, ...extra };
+  });
 }
+
+const currentIndex = (state) => state.pages.findIndex((p) => p.id === state.currentPageId);
 
 function getPdfPage(page) {
   const source = store.get().sources.get(page.sourceId);
@@ -81,34 +90,6 @@ async function loadAndShow(files) {
   for (const source of old.values()) source.pdfjsDoc.loadingTask.destroy();
 }
 
-// ---------- Download ----------
-
-async function download() {
-  const { pages, sources, exporting } = store.get();
-  if (exporting || pages.length === 0) return;
-  store.set({ exporting: true });
-  try {
-    const bytes = await buildPdf({ pages, sources });
-    downloadBytes(bytes, outputFileName(pages, sources));
-    // Edits made while the file was being built are still unsaved.
-    store.set((state) => ({ dirty: state.pages === pages ? false : state.dirty }));
-  } catch (error) {
-    console.error(error);
-    showToast('Couldn\'t create the PDF. Your edits are still here; try again.', { type: 'error' });
-  } finally {
-    store.set({ exporting: false });
-  }
-}
-
-const downloadButton = $('btn-download');
-downloadButton.addEventListener('click', download);
-
-window.addEventListener('beforeunload', (event) => {
-  if (!store.get().dirty) return;
-  event.preventDefault();
-  event.returnValue = ''; // required by older browsers to show the prompt
-});
-
 $('btn-open').addEventListener('click', () => openInput.click());
 $('btn-open-empty').addEventListener('click', () => openInput.click());
 openInput.addEventListener('change', () => {
@@ -144,6 +125,57 @@ window.addEventListener('drop', (event) => {
   openFiles(event.dataTransfer.files);
 });
 
+// ---------- Download ----------
+
+async function download() {
+  const { pages, sources, exporting } = store.get();
+  if (exporting || pages.length === 0) return;
+  store.set({ exporting: true });
+  try {
+    const bytes = await buildPdf({ pages, sources });
+    downloadBytes(bytes, outputFileName(pages, sources));
+    // Edits made while the file was being built are still unsaved.
+    store.set((state) => ({ dirty: state.pages === pages ? false : state.dirty }));
+  } catch (error) {
+    console.error(error);
+    showToast('Couldn\'t create the PDF. Your edits are still here; try again.', { type: 'error' });
+  } finally {
+    store.set({ exporting: false });
+  }
+}
+
+const downloadButton = $('btn-download');
+downloadButton.addEventListener('click', download);
+
+window.addEventListener('beforeunload', (event) => {
+  if (!store.get().dirty) return;
+  event.preventDefault();
+  event.returnValue = ''; // required by older browsers to show the prompt
+});
+
+// ---------- Page operations ----------
+
+const pageButtons = {
+  moveUp: $('btn-move-up'),
+  moveDown: $('btn-move-down'),
+};
+
+function moveCurrentPage(offset) {
+  const state = store.get();
+  const index = currentIndex(state);
+  if (index === -1) return;
+  editPages((pages) => movePage(pages, state.currentPageId, index + offset));
+}
+
+pageButtons.moveUp.addEventListener('click', () => moveCurrentPage(-1));
+pageButtons.moveDown.addEventListener('click', () => moveCurrentPage(1));
+
+function updatePageButtons(state) {
+  const index = currentIndex(state);
+  pageButtons.moveUp.disabled = index <= 0;
+  pageButtons.moveDown.disabled = index === -1 || index >= state.pages.length - 1;
+}
+
 // ---------- Views ----------
 
 createThumbnails({
@@ -151,6 +183,9 @@ createThumbnails({
   list: $('thumbnails'),
   scrollRoot: $('sidebar'),
   getPdfPage,
+  onMove: (pageId, toIndex) => {
+    editPages((pages) => movePage(pages, pageId, toIndex), { currentPageId: pageId });
+  },
 });
 
 const viewer = createViewer({
@@ -177,6 +212,7 @@ function updateChrome(state) {
   $('workspace').classList.toggle('is-empty', !hasPages);
   downloadButton.disabled = !hasPages || state.exporting;
   downloadButton.setAttribute('aria-busy', String(state.exporting));
+  updatePageButtons(state);
   const first = state.sources.values().next().value;
   document.title = first ? `${first.name} – PDF Editor` : 'PDF Editor';
 }

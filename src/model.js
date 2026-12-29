@@ -37,6 +37,30 @@ export function createPagesFromSource(source) {
   }));
 }
 
+/**
+ * Moves a page so that it ends up at `toIndex` (clamped to the list).
+ * Returns the same array if nothing moves.
+ */
+export function movePage(pages, pageId, toIndex) {
+  const from = pages.findIndex((page) => page.id === pageId);
+  if (from === -1) return pages;
+  const to = Math.max(0, Math.min(pages.length - 1, toIndex));
+  if (from === to) return pages;
+  const result = pages.slice();
+  const [moved] = result.splice(from, 1);
+  result.splice(to, 0, moved);
+  return result;
+}
+
+/**
+ * Converts a drop position ("insert before item i", 0..length) into the
+ * final index of the moved item, which is one less when moving down past
+ * its own slot.
+ */
+export function dropIndexToTarget(fromIndex, insertBefore) {
+  return insertBefore > fromIndex ? insertBefore - 1 : insertBefore;
+}
+
 /** Size of the page as displayed, after rotation, in points. */
 export function displaySize(page) {
   const sideways = page.rotation === 90 || page.rotation === 270;

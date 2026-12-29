@@ -26,7 +26,7 @@ test('navigates with thumbnails, buttons and Page Up/Down', async ({ page }) => 
   await openPdf(page, await files.letter());
   await waitForThumbnails(page, 4);
 
-  await page.locator('.thumb').nth(2).click();
+  await page.locator('.thumb-item').nth(2).click();
   await expect(pageLabel(page)).toHaveText('Page 3 of 4');
 
   await page.keyboard.press('PageDown');
@@ -37,10 +37,10 @@ test('navigates with thumbnails, buttons and Page Up/Down', async ({ page }) => 
   await expect(pageLabel(page)).toHaveText('Page 3 of 4');
 
   // Arrow keys move between thumbnails while one has focus.
-  await page.locator('.thumb').nth(2).focus();
+  await page.locator('.thumb-item').nth(2).focus();
   await page.keyboard.press('ArrowUp');
   await expect(pageLabel(page)).toHaveText('Page 2 of 4');
-  await expect(page.locator('.thumb').nth(1)).toBeFocused();
+  await expect(page.locator('.thumb-item').nth(1)).toBeFocused();
 });
 
 test('zooms in, out and back to fit width', async ({ page }) => {

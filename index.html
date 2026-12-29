@@ -17,7 +17,14 @@
           Open
         </button>
       </div>
-      <div class="toolbar-group" id="group-page"></div>
+      <div class="toolbar-group" id="group-page">
+        <button type="button" class="icon-only" id="btn-move-up" aria-label="Move page earlier" title="Move page earlier" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+        </button>
+        <button type="button" class="icon-only" id="btn-move-down" aria-label="Move page later" title="Move page later" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+        </button>
+      </div>
       <div class="toolbar-group" id="group-insert"></div>
       <div class="toolbar-spacer"></div>
       <div class="toolbar-group" id="group-output">
@@ -31,7 +38,7 @@
 
     <main class="workspace" id="workspace">
       <aside class="sidebar" id="sidebar" aria-label="Pages">
-        <ol class="thumbnails" id="thumbnails"></ol>
+        <ol class="thumbnails" id="thumbnails" role="listbox" aria-label="Pages (drag to reorder)"></ol>
       </aside>
 
       <section class="viewer" aria-label="Page view">

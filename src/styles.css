@@ -102,8 +102,7 @@ button:hover:not(:disabled) {
 
 button:focus-visible,
 input:focus-visible,
-select:focus-visible,
-.thumb:focus-visible {
+select:focus-visible {
   outline: none;
   box-shadow: var(--focus);
 }
@@ -191,28 +190,54 @@ button svg {
 
 .thumb-item {
   position: relative;
-}
-
-.thumb {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  width: 100%;
-  height: auto;
   padding: 6px;
   border: 2px solid transparent;
   border-radius: 8px;
-  background: transparent;
+  cursor: pointer;
+  user-select: none;
 }
 
-.thumb:hover:not(:disabled) {
+.thumb-item:hover {
   background: #f1f3f7;
 }
 
-.thumb-item.is-current .thumb {
+.thumb-item.is-current {
   border-color: var(--accent);
   background: var(--accent-weak);
+}
+
+.thumb-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.thumb-item.is-dragging {
+  opacity: 0.4;
+}
+
+/* Insertion line shown while dragging, centred in the 12 px list gap. */
+.thumb-item.drop-before::before,
+.thumb-item.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.thumb-item.drop-before::before {
+  top: -9.5px;
+}
+
+.thumb-item.drop-after::after {
+  bottom: -9.5px;
 }
 
 .thumb-frame {

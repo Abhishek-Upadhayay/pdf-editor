@@ -1,6 +1,7 @@
-import { displaySize } from '../model.js';
+import { displaySize, dropIndexToTarget } from '../model.js';
 
 const FALLBACK_WIDTH = 160;
+const DRAG_TYPE = 'application/x-pdf-editor-page';
 
 /**
  * Runs async jobs one at a time, so thumbnail rendering never competes with
@@ -41,13 +42,17 @@ function createSerialQueue() {
 const renderKey = (page) => `${page.sourceId}:${page.sourceIndex}:${page.rotation}`;
 
 /**
- * Sidebar of page thumbnails. Items are keyed by page id and reconciled on
- * every state change. Canvases are rendered lazily, only for items near the
- * visible area, and converted to images so the browser can drop their
- * pixels when they scroll away.
+ * Sidebar of page thumbnails: an ARIA listbox whose selected option is the
+ * current page. Items are keyed by page id and reconciled on every state
+ * change. Canvases are rendered lazily, only for items near the visible
+ * area, and converted to images so the browser can drop their pixels when
+ * they scroll away. Items can be dragged to reorder pages.
+ *
+ * @param {object} options
+ * @param {(pageId: string, toIndex: number) => void} options.onMove
  */
-export function createThumbnails({ store, list, scrollRoot, getPdfPage }) {
-  /** @type {Map<string, { page: any, li: HTMLLIElement, button: HTMLButtonElement, frame: HTMLElement, img: HTMLImageElement, label: HTMLElement, visible: boolean, renderedKey: string | null, url: string | null }>} */
+export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }) {
+  /** @type {Map<string, { page: any, li: HTMLLIElement, frame: HTMLElement, img: HTMLImageElement, label: HTMLElement, visible: boolean, renderedKey: string | null, url: string | null }>} */
   const items = new Map();
   const queue = createSerialQueue();
 
@@ -67,11 +72,8 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage }) {
     const li = document.createElement('li');
     li.className = 'thumb-item';
     li.dataset.pageId = page.id;
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'thumb';
-    button.addEventListener('click', () => store.set({ currentPageId: page.id }));
+    li.setAttribute('role', 'option');
+    li.draggable = true;
 
     const frame = document.createElement('span');
     frame.className = 'thumb-frame';
@@ -84,10 +86,10 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage }) {
 
     const label = document.createElement('span');
     label.className = 'thumb-label';
+    label.setAttribute('aria-hidden', 'true');
 
-    button.append(frame, label);
-    li.append(button);
-    return { page, li, button, frame, img, label, visible: false, renderedKey: null, url: null };
+    li.append(frame, label);
+    return { page, li, frame, img, label, visible: false, renderedKey: null, url: null };
   }
 
   function schedule(item) {
@@ -136,6 +138,8 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage }) {
 
   function sync(state, prev) {
     const seen = new Set();
+    const currentBefore = prev?.pages.findIndex((p) => p.id === prev.currentPageId);
+    const currentNow = state.pages.findIndex((p) => p.id === state.currentPageId);
 
     state.pages.forEach((page, index) => {
       seen.add(page.id);
@@ -150,11 +154,12 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage }) {
       const { width, height } = displaySize(page);
       item.frame.style.aspectRatio = `${width} / ${height}`;
       item.label.textContent = String(index + 1);
-      item.button.setAttribute('aria-label', `Page ${index + 1} of ${state.pages.length}`);
-      const isCurrent = page.id === state.currentPageId;
+      item.li.setAttribute('aria-label', `Page ${index + 1}`);
+      const isCurrent = index === currentNow;
       item.li.classList.toggle('is-current', isCurrent);
-      if (isCurrent) item.button.setAttribute('aria-current', 'page');
-      else item.button.removeAttribute('aria-current');
+      item.li.setAttribute('aria-selected', String(isCurrent));
+      // Roving focus: only the current page is in the tab order.
+      item.li.tabIndex = isCurrent ? 0 : -1;
 
       // Keep DOM order equal to model order. Items that are about to be
       // removed drift to the end and are dropped below.
@@ -168,10 +173,17 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage }) {
       if (!seen.has(id)) removeItem(id, item);
     }
 
-    if (state.currentPageId !== prev?.currentPageId) {
+    if (state.currentPageId !== prev?.currentPageId || currentNow !== currentBefore) {
       items.get(state.currentPageId)?.li.scrollIntoView({ block: 'nearest' });
     }
   }
+
+  // ---------- Selection ----------
+
+  list.addEventListener('click', (event) => {
+    const li = event.target.closest('.thumb-item');
+    if (li) store.set({ currentPageId: li.dataset.pageId });
+  });
 
   // Arrow keys move through pages while a thumbnail has focus.
   list.addEventListener('keydown', (event) => {
@@ -185,21 +197,92 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage }) {
       Home: 0,
       End: pages.length - 1,
     }[event.key];
-    if (target < 0 || target >= pages.length) return;
     event.preventDefault();
+    if (target < 0 || target >= pages.length) return;
     store.set({ currentPageId: pages[target].id });
-    items.get(pages[target].id)?.button.focus();
+    items.get(pages[target].id)?.li.focus();
   });
+
+  // ---------- Drag to reorder ----------
+
+  let draggedId = null;
+  let indicator = null;
+
+  /** Index of the item the pointer is above the middle of, or the length. */
+  function insertionIndexAt(clientY) {
+    const children = [...list.children];
+    const index = children.findIndex((li) => {
+      const rect = li.getBoundingClientRect();
+      return clientY < rect.top + rect.height / 2;
+    });
+    return index === -1 ? children.length : index;
+  }
+
+  function showIndicator(insertBefore) {
+    const from = store.get().pages.findIndex((p) => p.id === draggedId);
+    const noOp = insertBefore === from || insertBefore === from + 1;
+    const children = list.children;
+    const next = noOp
+      ? null
+      : insertBefore < children.length
+        ? { li: children[insertBefore], cls: 'drop-before' }
+        : { li: children[children.length - 1], cls: 'drop-after' };
+    if (indicator?.li === next?.li && indicator?.cls === next?.cls) return;
+    clearIndicator();
+    if (next) next.li.classList.add(next.cls);
+    indicator = next;
+  }
+
+  function clearIndicator() {
+    indicator?.li.classList.remove(indicator.cls);
+    indicator = null;
+  }
+
+  function endDrag() {
+    clearIndicator();
+    items.get(draggedId)?.li.classList.remove('is-dragging');
+    draggedId = null;
+  }
+
+  const isPageDrag = (event) => draggedId && event.dataTransfer?.types.includes(DRAG_TYPE);
+
+  list.addEventListener('dragstart', (event) => {
+    const li = event.target.closest?.('.thumb-item');
+    if (!li) return;
+    draggedId = li.dataset.pageId;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(DRAG_TYPE, draggedId);
+    li.classList.add('is-dragging');
+  });
+
+  // The whole sidebar is the drop zone, including the space below the list.
+  scrollRoot.addEventListener('dragover', (event) => {
+    if (!isPageDrag(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    showIndicator(insertionIndexAt(event.clientY));
+  });
+
+  scrollRoot.addEventListener('dragleave', (event) => {
+    if (isPageDrag(event) && !scrollRoot.contains(event.relatedTarget)) clearIndicator();
+  });
+
+  scrollRoot.addEventListener('drop', (event) => {
+    if (!isPageDrag(event)) return;
+    event.preventDefault();
+    const id = draggedId;
+    const from = store.get().pages.findIndex((p) => p.id === id);
+    const to = dropIndexToTarget(from, insertionIndexAt(event.clientY));
+    endDrag();
+    if (from !== -1) onMove(id, to);
+  });
+
+  list.addEventListener('dragend', endDrag);
+
+  // ---------- Wiring ----------
 
   store.subscribe((state, prev) => {
     if (state.pages !== prev.pages || state.currentPageId !== prev.currentPageId) sync(state, prev);
   });
   sync(store.get(), null);
-
-  return {
-    /** Focuses the thumbnail of the current page, e.g. after a keyboard action. */
-    focusCurrent() {
-      items.get(store.get().currentPageId)?.button.focus();
-    },
-  };
 }
