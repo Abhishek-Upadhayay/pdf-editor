@@ -1,5 +1,5 @@
 import { displaySize, dropIndexToTarget } from '../model.js';
-import { contentKey } from '../pdf/preview.js';
+import { contentKey } from '../pdf/page-edits.js';
 import { renderStaticAnnotations } from './annotations.js';
 
 const FALLBACK_WIDTH = 160;

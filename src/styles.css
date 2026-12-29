@@ -486,6 +486,18 @@ button svg {
   box-shadow: none;
 }
 
+/* Lines read from images (OCR) are outlined in amber. */
+.existing-text.image-text {
+  border-color: rgb(196 120 0 / 55%);
+  background: rgb(255 170 0 / 10%);
+}
+
+.existing-text.image-text:hover:not(:disabled),
+.existing-text.image-text:focus-visible {
+  border-color: #b36b00;
+  background: rgb(255 170 0 / 18%);
+}
+
 .page-stage.is-editing-text .annotation-text {
   cursor: text;
 }

@@ -16,7 +16,8 @@ import '@fontsource/cousine/400.css';
 import '@fontsource/cousine/400-italic.css';
 import '@fontsource/cousine/700.css';
 import '@fontsource/cousine/700-italic.css';
-import { inspectTextRegion } from './pdf/edit-text.js';
+import { imageDrawsOf, inspectTextRegion } from './pdf/edit-text.js';
+import { boxToPixels, estimateColors, imageAt, regionToImageBox, rgbToHex } from './pdf/image-text.js';
 import { buildPdf, outputFileName } from './pdf/export.js';
 import { loadHelveticaCharset } from './pdf/fonts.js';
 import { loadPdfFile } from './pdf/loader.js';
@@ -27,7 +28,9 @@ import { DEFAULT_FONT, MAX_FONT_SIZE, MIN_FONT_SIZE, countUnsupported, describeF
 import { createAnnotationLayer } from './ui/annotations.js';
 import { downloadBytes } from './ui/download.js';
 import { createExistingTextLayer } from './ui/existing-text.js';
+import { createImageCleaner } from './ui/image-pixels.js';
 import { loadImageFile } from './ui/images.js';
+import { findTextInImages, hasTextImages } from './ui/ocr.js';
 import { measureTextMetrics } from './ui/text-metrics.js';
 import { createThumbnails } from './ui/thumbnails.js';
 import { showToast } from './ui/toast.js';
@@ -76,8 +79,11 @@ function editPages(update, extra = {}) {
 
 const currentIndex = (state) => state.pages.findIndex((p) => p.id === state.currentPageId);
 
+// Edited copies of images whose text was changed, for the preview and the download.
+const imageCleaner = createImageCleaner();
+
 // Pages with edited text are shown from copies with the original removed.
-const previews = createPreviewCache({ getSource: (id) => store.get().sources.get(id) });
+const previews = createPreviewCache({ getSource: (id) => store.get().sources.get(id), cleanImage: imageCleaner.cleanImage });
 const getPdfPage = (page) => previews.getPage(page);
 store.subscribe((state, prev) => {
   if (state.pages !== prev.pages) previews.prune(new Set(state.pages.map((page) => page.id)));
@@ -218,6 +224,7 @@ async function download() {
       sources,
       images,
       textMetrics: await textMetrics,
+      cleanImage: imageCleaner.cleanImage,
     });
     downloadBytes(bytes, outputFileName(pages, sources));
     if (replacedCharacters > 0) {
@@ -423,11 +430,97 @@ const viewer = createViewer({
   },
 });
 
+// ---------- Text in images ----------
+
+/** Lines of text found in images, per source page: `${sourceId}:${index}` -> lines. */
+const imageText = new Map();
+const imageTextKey = (page) => `${page.sourceId}:${page.sourceIndex}`;
+const sameBox = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+
+/** Lines found in the current page's images that haven't been edited yet. */
+function currentImageLines() {
+  const page = currentPage(store.get());
+  if (!page) return [];
+  const edited = page.annotations.map((a) => a.replaces?.image).filter(Boolean);
+  return (imageText.get(imageTextKey(page)) ?? []).filter(
+    (line) => !edited.some((e) => e.path.join('/') === line.path.join('/') && sameBox(e.box, line.box)),
+  );
+}
+
+/** The picture of a scanned page's text, under its invisible text layer. */
+async function findImageUnder(page, region) {
+  const source = store.get().sources.get(page.sourceId);
+  const draws = imageDrawsOf(source.pdflibDoc.getPage(page.sourceIndex));
+  const { origin, direction, up, length, size } = region;
+  const middle = [origin[0] + direction[0] * length / 2 + up[0] * 0.3 * size, origin[1] + direction[1] * length / 2 + up[1] * 0.3 * size];
+  const draw = imageAt(draws, middle);
+  if (!draw) return null;
+  const box = regionToImageBox(draw, region);
+  const pixels = await imageCleaner.pixels(source, page.sourceIndex, draw);
+  const { ink } = estimateColors(pixels.data, pixels.width, pixels.height, boxToPixels(box, pixels.width, pixels.height));
+  return { path: draw.path, box, color: rgbToHex(ink) };
+}
+
+const findImageTextButton = $('btn-find-image-text');
+let findingImageText = false;
+const hintedPages = new Set();
+
+function updateFindImageText(state = store.get()) {
+  const page = currentPage(state);
+  const source = page && state.sources.get(page.sourceId);
+  findImageTextButton.hidden = !state.editingText;
+  findImageTextButton.disabled = findingImageText || !source || !hasTextImages(source, page.sourceIndex);
+}
+
+findImageTextButton.addEventListener('click', async () => {
+  const page = currentPage(store.get());
+  if (!page || findingImageText) return;
+  const source = store.get().sources.get(page.sourceId);
+  findingImageText = true;
+  updateFindImageText();
+  const label = $('find-image-text-label');
+  const progress = showToast('Reading text in images… This can take a few seconds.', { timeout: 0 });
+  try {
+    const lines = await findTextInImages({
+      source,
+      sourceIndex: page.sourceIndex,
+      rotation: page.rotation,
+      cleaner: imageCleaner,
+      onProgress: (fraction) => {
+        label.textContent = `Reading… ${Math.round(fraction * 100)}%`;
+      },
+    });
+    imageText.set(imageTextKey(page), lines);
+    existingText.refresh();
+    showToast(lines.length
+      ? `Found ${lines.length === 1 ? '1 line' : `${lines.length} lines`} of text in images. Click one to change it.`
+      : 'No readable text was found in this page\'s images.');
+  } catch (error) {
+    console.error(error);
+    showToast('Couldn\'t read the text in the images.', { type: 'error' });
+  } finally {
+    progress.remove();
+    label.textContent = 'Find text in images';
+    findingImageText = false;
+    updateFindImageText();
+  }
+});
+
 // Created before the annotation layer, so its outlines sit underneath.
 const existingText = createExistingTextLayer({
   stage: $('page-stage'),
   viewer,
   onPick: (item) => annotationLayer.editExisting(item),
+  getImageLines: currentImageLines,
+  onPickImageLine: (line) => annotationLayer.editImageText(line),
+  onDrawn: ({ textItems, imageLines }) => {
+    const page = currentPage(store.get());
+    const source = page && store.get().sources.get(page.sourceId);
+    if (!source || textItems || imageLines || hintedPages.has(page.id) || imageText.has(imageTextKey(page))) return;
+    if (!hasTextImages(source, page.sourceIndex)) return;
+    hintedPages.add(page.id);
+    showToast('The text on this page is part of an image. Click Find text in images to make it editable.');
+  },
 });
 
 const annotationLayer = createAnnotationLayer({
@@ -439,6 +532,7 @@ const annotationLayer = createAnnotationLayer({
   getTextDefaults: () => store.get().textDefaults,
   getTextMetrics: () => measuredMetrics,
   notify: (message) => showToast(message),
+  findImageUnder,
   // Existing text is looked up in the original file, the same content the
   // download starts from.
   inspectExistingText: (page, region) => {
@@ -451,6 +545,9 @@ const editTextButton = $('btn-edit-text');
 let editTextTipShown = false;
 editTextButton.addEventListener('click', () => store.set((state) => ({ editingText: !state.editingText })));
 store.subscribe((state, prev) => {
+  if (state.editingText !== prev.editingText || currentPage(state) !== currentPage(prev) || state.sources !== prev.sources) {
+    updateFindImageText(state);
+  }
   if (state.editingText === prev.editingText) return;
   existingText.setEnabled(state.editingText);
   annotationLayer.setEditTextMode(state.editingText);

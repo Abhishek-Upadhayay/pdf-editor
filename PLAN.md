@@ -172,6 +172,23 @@ Added after V1 at the user's request.
 - **Honest refusals.** Invisible (OCR) text, clipping text, vertical text and
   unreadable fonts aren't editable, and the app says why.
 
+## V1.2: Edit text in images
+
+Added after V1.1 at the user's request: text that is part of an image
+(scans, photos, screenshots) can be changed too.
+
+- **Reading:** Tesseract.js OCR in a Web Worker, served from the app's
+  origin; only the LSTM engine and English data. Images are drawn alone with
+  PDF.js at their own resolution and turned to how they appear on screen,
+  so OCR reads them upright.
+- **Editing:** a replacement text box remembers the image draw (by its path
+  of operations) and the box to clean. Text found in images and invisible
+  scan text layers both use it; for the latter, the invisible words are
+  erased too, so search finds the new ones.
+- **Writing:** the boxes are painted over with their surroundings, the image
+  is saved again, and the page draws the new copy under a new name. The
+  original leaves the file unless another page still draws it.
+
 ## Candidates for V2
 
 Undo and redo, multi-page selection, click-to-place text, more fonts (a

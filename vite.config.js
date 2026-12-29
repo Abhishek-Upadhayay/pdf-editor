@@ -8,7 +8,8 @@ import { defineConfig } from 'vite';
 // covers the PDF.js worker, which a <meta> tag does not.
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self'",
+  // WebAssembly (not JavaScript eval) for the PDF.js decoders and OCR.
+  "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self'",
   "connect-src 'self'",
   "img-src 'self' blob: data:",

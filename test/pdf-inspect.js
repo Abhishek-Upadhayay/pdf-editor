@@ -132,6 +132,54 @@ export async function imageObjectCount(bytes) {
   return objects.filter(([, obj]) => obj?.dict?.get(PDFName.of('Subtype')) === PDFName.of('Image')).length;
 }
 
+/**
+ * The images in a PDF (not their soft masks), decoded to RGB: JPEG through
+ * @napi-rs/canvas, Flate-compressed RGB or gray as written by pdf-lib.
+ * @returns {Promise<Array<{ width: number, height: number, filter: string, rgb: (x: number, y: number) => number[] }>>}
+ */
+export async function decodedImages(bytes) {
+  const { loadImage, createCanvas } = await import('@napi-rs/canvas');
+  const { objects } = await allObjects(bytes);
+  const masks = new Set(objects.map(([, o]) => o?.dict?.get(PDFName.of('SMask'))).filter(Boolean).map(String));
+  const out = [];
+  for (const [ref, obj] of objects) {
+    if (!(obj instanceof PDFRawStream) || obj.dict.get(PDFName.of('Subtype')) !== PDFName.of('Image') || masks.has(String(ref))) continue;
+    const width = obj.dict.lookup(PDFName.of('Width')).asNumber();
+    const height = obj.dict.lookup(PDFName.of('Height')).asNumber();
+    const filter = String(obj.dict.get(PDFName.of('Filter')) ?? '');
+    let rgb;
+    if (filter === '/DCTDecode') {
+      const image = await loadImage(Buffer.from(obj.getContents()));
+      const canvas = createCanvas(width, height);
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+      rgb = (x, y) => [data[(y * width + x) * 4], data[(y * width + x) * 4 + 1], data[(y * width + x) * 4 + 2]];
+    } else {
+      const data = inflateSync(Buffer.from(obj.getContents()));
+      const space = String(obj.dict.get(PDFName.of('ColorSpace')));
+      const channels = space === '/DeviceGray' ? 1 : 3;
+      rgb = (x, y) => {
+        const i = (y * width + x) * channels;
+        return channels === 1 ? [data[i], data[i], data[i]] : [data[i], data[i + 1], data[i + 2]];
+      };
+    }
+    out.push({ width, height, filter, ref: String(ref), rgb });
+  }
+  return out;
+}
+
+/** The darkest pixel value (0–255, averaged over RGB) in a rectangle of an image. */
+export function darkest(image, [x0, y0, x1, y1]) {
+  let min = 255;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const [r, g, b] = image.rgb(x, y);
+      min = Math.min(min, (r + g + b) / 3);
+    }
+  }
+  return min;
+}
+
 /** Link destinations per output page: index of the target page, or null. */
 export async function linkTargets(bytes) {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });

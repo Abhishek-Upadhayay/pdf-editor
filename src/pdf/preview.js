@@ -1,18 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
-import { eraseTextRegions } from './edit-text.js';
 import { removeUnreachableObjects, rewireStrayPageReferences, tagSourcePages } from './hygiene.js';
+import { applyPageEdits, contentKey } from './page-edits.js';
 import { PDFJS_DOCUMENT_OPTIONS, pdfjsLib } from './pdfjs.js';
-
-/** Regions of existing text that a page's edits erase. */
-export function erasedRegions(page) {
-  return page.annotations.filter((a) => a.replaces).map((a) => a.replaces.region);
-}
-
-/** Changes whenever what a page's canvas shows changes. */
-export function contentKey(page) {
-  const regions = erasedRegions(page);
-  return regions.length ? JSON.stringify(regions) : '';
-}
 
 /**
  * Pages whose existing text was edited are shown from a one-page copy with
@@ -20,16 +9,16 @@ export function contentKey(page) {
  * That keeps the screen honest: what you see is what the file will contain.
  * Copies are cached per page and rebuilt when its edits change.
  */
-export function createPreviewCache({ getSource }) {
+export function createPreviewCache({ getSource, cleanImage }) {
   /** @type {Map<string, { key: string, doc: Promise<any> }>} */
   const entries = new Map();
 
-  async function build(source, sourceIndex, regions) {
+  async function build(source, page) {
     const doc = await PDFDocument.create({ updateMetadata: false });
     tagSourcePages(source.pdflibDoc, source.id);
-    const [copy] = await doc.copyPages(source.pdflibDoc, [sourceIndex]);
+    const [copy] = await doc.copyPages(source.pdflibDoc, [page.sourceIndex]);
     doc.addPage(copy);
-    eraseTextRegions(doc, copy, regions);
+    await applyPageEdits(doc, copy, page, { source, cleanImage });
     rewireStrayPageReferences(doc);
     await doc.flush();
     removeUnreachableObjects(doc);
@@ -59,7 +48,7 @@ export function createPreviewCache({ getSource }) {
 
       if (entry?.key !== key) {
         if (entry) release(entry);
-        entry = { key, doc: build(source, page.sourceIndex, erasedRegions(page)) };
+        entry = { key, doc: build(source, page) };
         entries.set(page.id, entry);
       }
       try {

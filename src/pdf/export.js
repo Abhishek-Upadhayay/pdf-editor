@@ -1,7 +1,7 @@
 import { PDFDocument, degrees, rgb } from 'pdf-lib';
 import { bottomLeftCorner, textLineOrigin } from '../geometry.js';
 import { DEFAULT_TEXT_METRICS, describeFont, metricsFor, parseHexColor, sanitizeText } from '../text.js';
-import { eraseTextRegions } from './edit-text.js';
+import { applyPageEdits } from './page-edits.js';
 import {
   removeUnreachableObjects,
   rewireStrayPageReferences,
@@ -18,9 +18,11 @@ import {
  * @param {Map<string, { bytes: Uint8Array }>} [doc.images] - PNG images by id
  * @param {object} [doc.textMetrics] - as measured on screen: one
  *   { lineHeight, baseline } for every font, or an object keyed by font name
+ * @param {Function} [doc.cleanImage] - makes edited copies of images whose
+ *   text was changed (see page-edits.js)
  * @returns {Promise<{ bytes: Uint8Array, replacedCharacters: number }>}
  */
-export async function buildPdf({ pages, sources, images = new Map(), textMetrics = DEFAULT_TEXT_METRICS }) {
+export async function buildPdf({ pages, sources, images = new Map(), textMetrics = DEFAULT_TEXT_METRICS, cleanImage }) {
   if (pages.length === 0) throw new Error('The document has no pages to save.');
 
   const out = await PDFDocument.create();
@@ -54,10 +56,9 @@ export async function buildPdf({ pages, sources, images = new Map(), textMetrics
     used.add(tag);
     out.addPage(pdfPage);
     pdfPage.setRotation(degrees(page.rotation));
-    // Existing text that was edited: remove the original characters before
-    // drawing their replacements.
-    const erased = page.annotations.filter((a) => a.replaces).map((a) => a.replaces.region);
-    if (erased.length) eraseTextRegions(out, pdfPage, erased);
+    // Existing text that was edited: remove the original characters (and
+    // clean text out of images) before drawing the replacements.
+    await applyPageEdits(out, pdfPage, page, { source: sources.get(page.sourceId), cleanImage });
     for (const annotation of page.annotations) await drawing.draw(pdfPage, annotation);
   }
 
