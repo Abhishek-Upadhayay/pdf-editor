@@ -25,6 +25,24 @@ describe('createStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('notifies every subscriber of updates made by a subscriber, in order', () => {
+    const store = createStore({ page: 1, selection: 'x' });
+    // Clears the selection whenever the page changes.
+    store.subscribe((state, prev) => {
+      if (state.page !== prev.page && state.selection) store.set({ selection: null });
+    });
+    const seen = [];
+    store.subscribe((state, prev) => seen.push([prev.page, prev.selection, state.page, state.selection]));
+
+    store.set({ page: 2 });
+
+    expect(store.get()).toEqual({ page: 2, selection: null });
+    expect(seen).toEqual([
+      [1, 'x', 2, 'x'],
+      [2, 'x', 2, null],
+    ]);
+  });
+
   it('stops notifying after unsubscribe', () => {
     const store = createStore({});
     const listener = vi.fn();

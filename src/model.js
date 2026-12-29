@@ -92,6 +92,52 @@ export function dropIndexToTarget(fromIndex, insertBefore) {
   return insertBefore > fromIndex ? insertBefore - 1 : insertBefore;
 }
 
+// ---------- Annotations ----------
+//
+// Text:  { id, type: 'text',  x, y, rotation, text, fontSize, color }
+// Image: { id, type: 'image', x, y, rotation, width, height, imageId }
+// (x, y) is the top-left corner in PDF points; see geometry.js.
+
+/** Adds an annotation to a page. */
+export function addAnnotation(pages, pageId, annotation) {
+  return pages.map((page) =>
+    page.id === pageId ? { ...page, annotations: [...page.annotations, annotation] } : page,
+  );
+}
+
+/** Finds an annotation by id on any page. */
+export function findAnnotation(pages, annotationId) {
+  for (const page of pages) {
+    const annotation = page.annotations.find((a) => a.id === annotationId);
+    if (annotation) return { page, annotation };
+  }
+  return null;
+}
+
+/**
+ * Merges `patch` into an annotation. Returns the same array if the
+ * annotation doesn't exist or nothing changes.
+ */
+export function updateAnnotation(pages, annotationId, patch) {
+  const found = findAnnotation(pages, annotationId);
+  if (!found) return pages;
+  const { page, annotation } = found;
+  if (Object.entries(patch).every(([key, value]) => annotation[key] === value)) return pages;
+  const updated = { ...annotation, ...patch };
+  return pages.map((p) =>
+    p === page ? { ...p, annotations: p.annotations.map((a) => (a === annotation ? updated : a)) } : p,
+  );
+}
+
+/** Removes an annotation. Returns the same array if it doesn't exist. */
+export function removeAnnotation(pages, annotationId) {
+  const found = findAnnotation(pages, annotationId);
+  if (!found) return pages;
+  return pages.map((p) =>
+    p === found.page ? { ...p, annotations: p.annotations.filter((a) => a.id !== annotationId) } : p,
+  );
+}
+
 /** Size of the page as displayed, after rotation, in points. */
 export function displaySize(page) {
   const sideways = page.rotation === 90 || page.rotation === 270;

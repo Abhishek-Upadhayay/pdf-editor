@@ -76,6 +76,18 @@ export async function fileContainsText(bytes, text) {
   return streams.some((s) => s.includes(text) || s.toUpperCase().includes(hex));
 }
 
+/** Text items per page, with their transforms, as PDF.js reports them. */
+export async function textItems(bytes) {
+  const pdf = await openWithPdfjs(bytes);
+  const result = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const content = await (await pdf.getPage(i)).getTextContent();
+    result.push(content.items.filter((item) => item.str.trim()).map(({ str, transform }) => ({ str, transform })));
+  }
+  await pdf.loadingTask.destroy();
+  return result;
+}
+
 /** Link destinations per output page: index of the target page, or null. */
 export async function linkTargets(bytes) {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });

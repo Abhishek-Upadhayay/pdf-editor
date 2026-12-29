@@ -70,8 +70,9 @@ export async function waitForThumbnails(page, count) {
     .toBe(true);
 }
 
-/** Waits until the main canvas exists and has non-white pixels. */
+/** Waits until the current page has finished rendering and shows content. */
 export async function waitForPageCanvas(page) {
+  await expect(page.locator('#page-stage')).toHaveAttribute('aria-busy', 'false');
   await expect
     .poll(() =>
       page.evaluate(() => {

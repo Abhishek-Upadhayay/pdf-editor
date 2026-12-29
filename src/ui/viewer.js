@@ -42,8 +42,12 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
 
   function scheduleRender() {
     cancelAnimationFrame(frame);
+    stage.setAttribute('aria-busy', 'true');
     frame = requestAnimationFrame(() => {
-      render().catch((error) => console.error('Page rendering failed', error));
+      render().catch((error) => {
+        console.error('Page rendering failed', error);
+        stage.setAttribute('aria-busy', 'false');
+      });
     });
   }
 
@@ -59,8 +63,10 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
       canvas = null;
       viewport = null;
       laidOut = null;
+      stage.setAttribute('aria-busy', 'false');
       return;
     }
+    stage.setAttribute('aria-busy', 'true');
 
     const pdfPage = await getPdfPage(page);
     if (myToken !== token) return;
@@ -106,6 +112,7 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
     if (canvas) canvas.replaceWith(fresh);
     else stage.prepend(fresh);
     canvas = fresh;
+    stage.setAttribute('aria-busy', 'false');
   }
 
   // ---------- Controls ----------

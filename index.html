@@ -38,7 +38,28 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
         </button>
       </div>
-      <div class="toolbar-group" id="group-insert"></div>
+      <div class="toolbar-group" id="group-insert">
+        <button type="button" id="btn-add-text" title="Add a text box to this page" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>
+          Add text
+        </button>
+      </div>
+      <div class="toolbar-group selection-group" id="group-selection" role="group" aria-label="Selected item" hidden>
+        <span class="selection-controls" id="text-controls">
+          <label class="field">
+            Size
+            <input type="number" id="input-font-size" min="6" max="144" step="1" inputmode="numeric" />
+          </label>
+          <label class="field">
+            <span class="visually-hidden">Text color</span>
+            <input type="color" id="input-text-color" title="Text color" />
+          </label>
+        </span>
+        <button type="button" class="icon-only danger" id="btn-delete-annotation" aria-label="Delete selected item" title="Delete selected item (Delete)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+        <span class="field-warning" id="text-warning" hidden>Some characters aren't supported and will be saved as “?”</span>
+      </div>
       <div class="toolbar-spacer"></div>
       <div class="toolbar-group" id="group-output">
         <button type="button" class="primary" id="btn-download" title="Download the edited PDF" disabled>

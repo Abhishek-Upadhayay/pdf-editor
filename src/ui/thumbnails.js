@@ -1,4 +1,5 @@
 import { displaySize, dropIndexToTarget } from '../model.js';
+import { renderStaticAnnotations } from './annotations.js';
 
 const FALLBACK_WIDTH = 160;
 const DRAG_TYPE = 'application/x-pdf-editor-page';
@@ -52,7 +53,7 @@ const renderKey = (page) => `${page.sourceId}:${page.sourceIndex}:${page.rotatio
  * @param {(pageId: string, toIndex: number) => void} options.onMove
  */
 export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }) {
-  /** @type {Map<string, { page: any, li: HTMLLIElement, frame: HTMLElement, img: HTMLImageElement, label: HTMLElement, visible: boolean, renderedKey: string | null, url: string | null }>} */
+  /** @type {Map<string, { page: any, li: HTMLLIElement, frame: HTMLElement, img: HTMLImageElement, overlay: HTMLElement, label: HTMLElement, visible: boolean, renderedKey: string | null, url: string | null, baseViewport: any, drawnAnnotations: any }>} */
   const items = new Map();
   const queue = createSerialQueue();
 
@@ -82,14 +83,21 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
     img.className = 'thumb-image';
     img.alt = '';
     img.draggable = false;
-    frame.append(img);
+    // Annotations are drawn over the image, at the page's natural size, and
+    // the whole overlay is scaled down to the thumbnail.
+    const overlay = document.createElement('span');
+    overlay.className = 'thumb-overlay';
+    frame.append(img, overlay);
 
     const label = document.createElement('span');
     label.className = 'thumb-label';
     label.setAttribute('aria-hidden', 'true');
 
     li.append(frame, label);
-    return { page, li, frame, img, label, visible: false, renderedKey: null, url: null };
+    return {
+      page, li, frame, img, overlay, label,
+      visible: false, renderedKey: null, url: null, baseViewport: null, drawnAnnotations: null,
+    };
   }
 
   function schedule(item) {
@@ -126,6 +134,25 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
     item.url = URL.createObjectURL(blob);
     item.img.src = item.url;
     item.renderedKey = key;
+    item.baseViewport = unscaled;
+    item.drawnAnnotations = null;
+    drawOverlay(item);
+  }
+
+  /** Redraws the annotation overlay if the annotations or the size changed. */
+  function drawOverlay(item, force = false) {
+    const { page, baseViewport, overlay } = item;
+    if (!baseViewport || item.renderedKey !== renderKey(page)) {
+      overlay.replaceChildren();
+      item.drawnAnnotations = null;
+      return;
+    }
+    overlay.style.width = `${baseViewport.width}px`;
+    overlay.style.height = `${baseViewport.height}px`;
+    overlay.style.transform = `scale(${item.frame.clientWidth / baseViewport.width})`;
+    if (!force && item.drawnAnnotations === page.annotations) return;
+    renderStaticAnnotations(overlay, page, baseViewport, store.get().images);
+    item.drawnAnnotations = page.annotations;
   }
 
   function removeItem(id, item) {
@@ -159,6 +186,7 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
         item.img.removeAttribute('src');
         item.renderedKey = null;
       }
+      drawOverlay(item);
       item.label.textContent = String(index + 1);
       item.li.setAttribute('aria-label', `Page ${index + 1}`);
       const isCurrent = index === currentNow;
@@ -289,6 +317,12 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
 
   store.subscribe((state, prev) => {
     if (state.pages !== prev.pages || state.currentPageId !== prev.currentPageId) sync(state, prev);
+    if (state.images !== prev.images) for (const item of items.values()) drawOverlay(item, true);
   });
   sync(store.get(), null);
+
+  // The sidebar narrows on small screens; rescale the overlays with it.
+  new ResizeObserver(() => {
+    for (const item of items.values()) drawOverlay(item);
+  }).observe(list);
 }

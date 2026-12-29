@@ -1,19 +1,25 @@
 import {
   createPagesFromSource,
   deletePage,
+  findAnnotation,
   movePage,
   nextId,
   pageAfterDeletion,
   rotatePage,
+  updateAnnotation,
 } from './model.js';
 import { buildPdf, outputFileName } from './pdf/export.js';
+import { loadHelveticaCharset } from './pdf/fonts.js';
 import { loadPdfFile } from './pdf/loader.js';
 import { UserFacingError } from './pdf/validate.js';
 import { createStore } from './store.js';
+import { MAX_FONT_SIZE, MIN_FONT_SIZE, countUnsupported } from './text.js';
+import { createAnnotationLayer } from './ui/annotations.js';
 import { downloadBytes } from './ui/download.js';
+import { measureTextMetrics } from './ui/text-metrics.js';
 import { createThumbnails } from './ui/thumbnails.js';
 import { showToast } from './ui/toast.js';
-import { createViewer } from './ui/viewer.js';
+import { createViewer, currentPage } from './ui/viewer.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -26,7 +32,15 @@ const store = createStore({
   /** True when there are edits that haven't been downloaded. */
   dirty: false,
   exporting: false,
+  /** Annotation selected on the current page, or null. */
+  selectedAnnotationId: null,
+  /** Size and color for the next text box; follows the last change. */
+  textDefaults: { fontSize: 14, color: '#000000' },
 });
+
+// Measured once the annotation font has loaded; used when exporting text.
+const textMetrics = measureTextMetrics();
+const helveticaCharset = loadHelveticaCharset();
 
 /**
  * Applies an edit to the page list and marks the document as changed.
@@ -172,8 +186,16 @@ async function download() {
   if (exporting || pages.length === 0) return;
   store.set({ exporting: true });
   try {
-    const bytes = await buildPdf({ pages, sources });
+    const { bytes, replacedCharacters } = await buildPdf({
+      pages,
+      sources,
+      textMetrics: await textMetrics,
+    });
     downloadBytes(bytes, outputFileName(pages, sources));
+    if (replacedCharacters > 0) {
+      const count = replacedCharacters === 1 ? '1 character' : `${replacedCharacters} characters`;
+      showToast(`Downloaded. ${count} not supported by the built-in font ${replacedCharacters === 1 ? 'was' : 'were'} saved as “?”.`);
+    }
     // Edits made while the file was being built are still unsaved.
     store.set((state) => ({ dirty: state.pages === pages ? false : state.dirty }));
   } catch (error) {
@@ -245,6 +267,71 @@ function updatePageButtons(state) {
   pageButtons.delete.title = onlyPage ? 'A PDF needs at least one page' : 'Delete page';
 }
 
+// ---------- Annotations ----------
+
+const selectionGroup = $('group-selection');
+const textControls = $('text-controls');
+const fontSizeInput = $('input-font-size');
+const colorInput = $('input-text-color');
+const textWarning = $('text-warning');
+let charset = null;
+helveticaCharset.then((set) => {
+  charset = set;
+  updateSelectionControls(store.get());
+});
+
+function selectedAnnotation(state) {
+  if (!state.selectedAnnotationId) return null;
+  return findAnnotation(state.pages, state.selectedAnnotationId)?.annotation ?? null;
+}
+
+function updateSelected(patch) {
+  const id = store.get().selectedAnnotationId;
+  if (id) editPages((pages) => updateAnnotation(pages, id, patch));
+}
+
+function updateSelectionControls(state) {
+  const annotation = selectedAnnotation(state);
+  selectionGroup.hidden = !annotation;
+  const isText = annotation?.type === 'text';
+  textControls.hidden = !isText;
+  textWarning.hidden = !isText || !charset || countUnsupported(annotation.text, charset) === 0;
+  if (!isText) return;
+  // Don't overwrite what the user is typing in the size field.
+  if (document.activeElement !== fontSizeInput) fontSizeInput.value = String(annotation.fontSize);
+  if (colorInput.value !== annotation.color) colorInput.value = annotation.color;
+}
+
+fontSizeInput.addEventListener('input', () => {
+  const size = Number(fontSizeInput.value);
+  if (!Number.isFinite(size) || size < MIN_FONT_SIZE || size > MAX_FONT_SIZE) return;
+  updateSelected({ fontSize: size });
+  store.set((state) => ({ textDefaults: { ...state.textDefaults, fontSize: size } }));
+});
+fontSizeInput.addEventListener('change', () => {
+  // Show the size actually in use if the typed value was out of range.
+  const annotation = selectedAnnotation(store.get());
+  if (annotation?.type === 'text') fontSizeInput.value = String(annotation.fontSize);
+});
+colorInput.addEventListener('input', () => {
+  updateSelected({ color: colorInput.value });
+  store.set((state) => ({ textDefaults: { ...state.textDefaults, color: colorInput.value } }));
+});
+
+store.subscribe((state, prev) => {
+  // Drop a selection that is no longer on the current page.
+  if (state.selectedAnnotationId) {
+    const onPage = currentPage(state)?.annotations.some((a) => a.id === state.selectedAnnotationId);
+    if (!onPage) {
+      store.set({ selectedAnnotationId: null });
+      return;
+    }
+  }
+  if (state.pages !== prev.pages || state.selectedAnnotationId !== prev.selectedAnnotationId) {
+    updateSelectionControls(state);
+  }
+});
+
 // ---------- Views ----------
 
 createThumbnails({
@@ -273,8 +360,21 @@ const viewer = createViewer({
   },
 });
 
+const annotationLayer = createAnnotationLayer({
+  store,
+  stage: $('page-stage'),
+  scroll: $('viewer-scroll'),
+  viewer,
+  editPages,
+  getTextDefaults: () => store.get().textDefaults,
+});
+
+$('btn-add-text').addEventListener('click', () => annotationLayer.addText());
+$('btn-delete-annotation').addEventListener('click', () => annotationLayer.removeSelected());
+
 function updateChrome(state) {
   const hasPages = state.pages.length > 0;
+  $('btn-add-text').disabled = !hasPages;
   $('empty-state').hidden = hasPages;
   $('page-stage').hidden = !hasPages;
   $('viewer-bar').hidden = !hasPages;

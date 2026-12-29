@@ -1,4 +1,6 @@
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { textLineOrigin } from '../geometry.js';
+import { DEFAULT_TEXT_METRICS, parseHexColor, sanitizeText } from '../text.js';
 import {
   removeUnreachableObjects,
   rewireStrayPageReferences,
@@ -10,11 +12,12 @@ import {
  * Builds the output PDF from the document model.
  *
  * @param {object} doc
- * @param {Array<{ sourceId: string, sourceIndex: number, rotation: number }>} doc.pages
+ * @param {Array<{ sourceId: string, sourceIndex: number, rotation: number, annotations: object[] }>} doc.pages
  * @param {Map<string, { pdflibDoc: PDFDocument }>} doc.sources
- * @returns {Promise<Uint8Array>}
+ * @param {{ lineHeight: number, baseline: number }} [doc.textMetrics] - as measured on screen
+ * @returns {Promise<{ bytes: Uint8Array, replacedCharacters: number }>}
  */
-export async function buildPdf({ pages, sources }) {
+export async function buildPdf({ pages, sources, textMetrics = DEFAULT_TEXT_METRICS }) {
   if (pages.length === 0) throw new Error('The document has no pages to save.');
 
   const out = await PDFDocument.create();
@@ -36,6 +39,7 @@ export async function buildPdf({ pages, sources }) {
     indices.forEach((index, i) => copies.set(sourceTagKey(sourceId, index), copied[i]));
   }
 
+  const drawing = createAnnotationDrawer(out, textMetrics);
   const used = new Set();
   for (const page of pages) {
     const tag = sourceTagKey(page.sourceId, page.sourceIndex);
@@ -47,12 +51,55 @@ export async function buildPdf({ pages, sources }) {
     used.add(tag);
     out.addPage(pdfPage);
     pdfPage.setRotation(degrees(page.rotation));
+    for (const annotation of page.annotations) await drawing.draw(pdfPage, annotation);
   }
 
   rewireStrayPageReferences(out);
   await out.flush();
   removeUnreachableObjects(out);
-  return out.save();
+  return { bytes: await out.save(), replacedCharacters: drawing.replacedCharacters };
+}
+
+/**
+ * Draws annotations onto pages of `out`. Fonts are embedded once, on first
+ * use. Annotations become part of the page content (they are "flattened"),
+ * so every PDF viewer shows them.
+ */
+function createAnnotationDrawer(out, textMetrics) {
+  let font = null;
+  let charset = null;
+  const state = { replacedCharacters: 0 };
+
+  async function drawText(pdfPage, annotation) {
+    if (!annotation.text.trim()) return;
+    font ??= await out.embedFont(StandardFonts.Helvetica);
+    charset ??= new Set(font.getCharacterSet());
+    const { text, replaced } = sanitizeText(annotation.text, charset);
+    state.replacedCharacters += replaced;
+    const { r, g, b } = parseHexColor(annotation.color);
+
+    text.split('\n').forEach((line, lineIndex) => {
+      if (!line.trim()) return; // blank lines only take up space
+      const origin = textLineOrigin(annotation, lineIndex, textMetrics);
+      pdfPage.drawText(line, {
+        x: origin.x,
+        y: origin.y,
+        font,
+        size: annotation.fontSize,
+        color: rgb(r, g, b),
+        rotate: degrees(annotation.rotation),
+      });
+    });
+  }
+
+  return {
+    get replacedCharacters() {
+      return state.replacedCharacters;
+    },
+    async draw(pdfPage, annotation) {
+      if (annotation.type === 'text') await drawText(pdfPage, annotation);
+    },
+  };
 }
 
 /** "report.pdf" -> "report-edited.pdf", named after the first page's file. */

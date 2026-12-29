@@ -3,11 +3,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildPdf, outputFileName } from '../src/pdf/export.js';
 import { makeLabelledPdf } from './fixtures.js';
 import {
+  decodedStreams,
   fileContainsText,
   linkTargets,
   pageDictionaryCount,
   rotations,
   textByPage,
+  textItems,
 } from './pdf-inspect.js';
 
 let letterBytes;
@@ -32,7 +34,7 @@ const page = (sourceId, sourceIndex, rotation = 0) => ({ sourceId, sourceIndex, 
 describe('buildPdf', () => {
   it('round-trips every page in order', async () => {
     const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
-    const bytes = await buildPdf({ pages: [0, 1, 2, 3].map((i) => page('a', i)), sources });
+    const { bytes } = await buildPdf({ pages: [0, 1, 2, 3].map((i) => page('a', i)), sources });
 
     const text = await textByPage(bytes);
     expect(text).toHaveLength(4);
@@ -45,7 +47,7 @@ describe('buildPdf', () => {
   it('leaves pages that are not exported out of the file entirely', async () => {
     // Page 1 links to page 4, so a plain copyPages() would drag page 4 along.
     const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
-    const bytes = await buildPdf({ pages: [0, 1, 2].map((i) => page('a', i)), sources });
+    const { bytes } = await buildPdf({ pages: [0, 1, 2].map((i) => page('a', i)), sources });
 
     expect(await textByPage(bytes)).toHaveLength(3);
     expect(await pageDictionaryCount(bytes)).toBe(3);
@@ -57,7 +59,7 @@ describe('buildPdf', () => {
 
   it('keeps internal links pointing at the right page after reordering', async () => {
     const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
-    const bytes = await buildPdf({ pages: [page('a', 3), page('a', 1), page('a', 0)], sources });
+    const { bytes } = await buildPdf({ pages: [page('a', 3), page('a', 1), page('a', 0)], sources });
 
     // Old page 1 is now third; its link targets old page 4, now first.
     expect((await linkTargets(bytes))[2]).toEqual([0]);
@@ -66,7 +68,7 @@ describe('buildPdf', () => {
 
   it('sets each page\'s rotation', async () => {
     const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
-    const bytes = await buildPdf({ pages: [page('a', 0, 90), page('a', 1, 0), page('a', 2, 270)], sources });
+    const { bytes } = await buildPdf({ pages: [page('a', 0, 90), page('a', 1, 0), page('a', 2, 270)], sources });
     expect(await rotations(bytes)).toEqual([90, 0, 270]);
   });
 
@@ -75,7 +77,7 @@ describe('buildPdf', () => {
       ['a', letterBytes, 'letter.pdf'],
       ['b', appendixBytes, 'appendix.pdf'],
     ]);
-    const bytes = await buildPdf({ pages: [page('a', 0), page('b', 1), page('a', 1), page('b', 0)], sources });
+    const { bytes } = await buildPdf({ pages: [page('a', 0), page('b', 1), page('a', 1), page('b', 0)], sources });
 
     const text = await textByPage(bytes);
     expect(text.map((t) => t.match(/(Page|Appendix) \d/)[0])).toEqual(['Page 1', 'Appendix 2', 'Page 2', 'Appendix 1']);
@@ -84,21 +86,73 @@ describe('buildPdf', () => {
 
   it('gives a repeated source page its own page object', async () => {
     const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
-    const bytes = await buildPdf({ pages: [page('a', 1, 0), page('a', 1, 90)], sources });
+    const { bytes } = await buildPdf({ pages: [page('a', 1, 0), page('a', 1, 90)], sources });
     expect(await rotations(bytes)).toEqual([0, 90]);
     expect(await pageDictionaryCount(bytes)).toBe(2);
   });
 
   it('can export the same sources repeatedly', async () => {
     const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
-    const first = await buildPdf({ pages: [page('a', 0)], sources });
-    const second = await buildPdf({ pages: [page('a', 3), page('a', 0)], sources });
+    const { bytes: first } = await buildPdf({ pages: [page('a', 0)], sources });
+    const { bytes: second } = await buildPdf({ pages: [page('a', 3), page('a', 0)], sources });
     expect(await textByPage(first)).toHaveLength(1);
     expect((await textByPage(second))[0]).toContain('Page 4');
   });
 
   it('refuses to build a document without pages', async () => {
     await expect(buildPdf({ pages: [], sources: new Map() })).rejects.toThrow(/no pages/);
+  });
+});
+
+describe('buildPdf with text annotations', () => {
+  const metrics = { lineHeight: 1.2, baseline: 0.95 };
+  const text = (props) => ({ id: 't', type: 'text', rotation: 0, fontSize: 20, color: '#000000', ...props });
+  const round = (values) => values.map((v) => Math.round(v * 100) / 100);
+
+  async function exportText(annotations, { rotation = 0 } = {}) {
+    const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
+    const pages = [{ ...page('a', 0, rotation), annotations }];
+    const result = await buildPdf({ pages, sources, textMetrics: metrics });
+    const [items] = await textItems(result.bytes);
+    return { ...result, added: items.filter((i) => !/Page 1/.test(i.str)) };
+  }
+
+  it('draws each line on the baseline the screen used', async () => {
+    const { added } = await exportText([text({ x: 72, y: 700, text: 'Hello\nWorld' })]);
+    expect(added.map((i) => i.str)).toEqual(['Hello', 'World']);
+    // Baseline: 0.95 em below the top of the box, then 1.2 em per line.
+    expect(round(added[0].transform)).toEqual([20, 0, 0, 20, 72, 681]);
+    expect(round(added[1].transform)).toEqual([20, 0, 0, 20, 72, 657]);
+  });
+
+  it('turns text with its annotation rotation', async () => {
+    // Created on a page displayed at 90°, so it reads upright on screen.
+    const { added } = await exportText([text({ x: 300, y: 100, rotation: 90, text: 'Up' })], { rotation: 90 });
+    // Reading direction is +y; "down" from the box top is +x.
+    expect(round(added[0].transform)).toEqual([0, 20, -20, 0, 319, 100]);
+  });
+
+  it('keeps blank lines as space and skips empty annotations', async () => {
+    const { added } = await exportText([
+      text({ x: 72, y: 700, text: 'One\n\nThree' }),
+      text({ id: 'empty', x: 72, y: 400, text: '   ' }),
+    ]);
+    expect(added.map((i) => i.str)).toEqual(['One', 'Three']);
+    expect(added[1].transform[5]).toBeCloseTo(681 - 2 * 24);
+  });
+
+  it('replaces characters Helvetica cannot encode and reports how many', async () => {
+    const { added, replacedCharacters } = await exportText([text({ x: 72, y: 700, text: 'Done ✓ – €5' })]);
+    expect(added[0].str).toBe('Done ? – €5');
+    expect(replacedCharacters).toBe(1);
+  });
+
+  it('uses the annotation color', async () => {
+    const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
+    const pages = [{ ...page('a', 0), annotations: [text({ x: 72, y: 700, text: 'Red', color: '#ff0000' })] }];
+    const { bytes } = await buildPdf({ pages, sources });
+    const streams = await decodedStreams(bytes);
+    expect(streams.some((s) => /\b1 0 0 rg\b/.test(s))).toBe(true);
   });
 });
 
