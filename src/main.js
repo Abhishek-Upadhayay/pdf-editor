@@ -47,29 +47,38 @@ function getPdfPage(page) {
   return source.pdfjsDoc.getPage(page.sourceIndex + 1);
 }
 
-// ---------- Opening files ----------
+// ---------- Opening and adding files ----------
 
 const openInput = $('input-open');
+const addInput = $('input-add');
 
-let openQueue = Promise.resolve();
+// File loads run one after another, so an "add" always appends to the
+// document that is open when it finishes, never to a stale one.
+let loadQueue = Promise.resolve();
 
-/** Loads PDF files and replaces the current document with them. */
-function openFiles(fileList) {
+/**
+ * Loads PDF files. "replace" starts a new document from them; "append" adds
+ * their pages to the end of the open document (merge).
+ * @param {FileList | File[]} fileList
+ * @param {'replace' | 'append'} mode
+ */
+function loadFiles(fileList, mode) {
   const files = [...fileList];
-  if (files.length === 0) return openQueue;
+  if (files.length === 0) return loadQueue;
   if (
+    mode === 'replace' &&
     store.get().dirty &&
     !window.confirm('Open another file? Changes you haven\'t downloaded will be lost.')
   ) {
-    return openQueue;
+    return loadQueue;
   }
-  openQueue = openQueue.then(() => loadAndShow(files));
-  return openQueue;
+  loadQueue = loadQueue.then(() => loadAndShow(files, mode));
+  return loadQueue;
 }
 
-async function loadAndShow(files) {
+async function loadAndShow(files, mode) {
   const label = files.length === 1 ? `“${files[0].name}”` : `${files.length} files`;
-  const progress = showToast(`Opening ${label}…`, { timeout: 0 });
+  const progress = showToast(`${mode === 'append' ? 'Adding' : 'Opening'} ${label}…`, { timeout: 0 });
   const loaded = [];
   try {
     for (const file of files) {
@@ -86,32 +95,56 @@ async function loadAndShow(files) {
   }
   if (loaded.length === 0) return;
 
-  const old = store.get().sources;
-  const pages = loaded.flatMap((source) => createPagesFromSource(source));
+  const added = loaded.flatMap((source) => createPagesFromSource(source));
+  const state = store.get();
+
+  if (mode === 'append' && state.pages.length > 0) {
+    const sources = new Map(state.sources);
+    for (const source of loaded) sources.set(source.id, source);
+    store.set({
+      sources,
+      pages: [...state.pages, ...added],
+      currentPageId: added[0].id,
+      dirty: true,
+    });
+    const count = added.length === 1 ? '1 page' : `${added.length} pages`;
+    showToast(`Added ${count} at the end.`);
+    return;
+  }
+
   store.set({
     sources: new Map(loaded.map((source) => [source.id, source])),
-    pages,
-    currentPageId: pages[0].id,
+    pages: added,
+    currentPageId: added[0].id,
     dirty: false,
   });
-  for (const source of old.values()) source.pdfjsDoc.loadingTask.destroy();
+  for (const source of state.sources.values()) source.pdfjsDoc.loadingTask.destroy();
 }
 
 $('btn-open').addEventListener('click', () => openInput.click());
 $('btn-open-empty').addEventListener('click', () => openInput.click());
+$('btn-add-pdf').addEventListener('click', () => addInput.click());
 openInput.addEventListener('change', () => {
-  openFiles(openInput.files);
+  loadFiles(openInput.files, 'replace');
   openInput.value = ''; // allow choosing the same file again
 });
+addInput.addEventListener('change', () => {
+  loadFiles(addInput.files, 'append');
+  addInput.value = '';
+});
 
-// Drop files anywhere on the page.
+// Drop files anywhere on the page: they open, or are added to the end when
+// a document is already open (dropping never discards work).
 const dropOverlay = $('drop-overlay');
 let dragDepth = 0;
 const carriesFiles = (event) => event.dataTransfer?.types.includes('Files');
+const dropMode = () => (store.get().pages.length > 0 ? 'append' : 'replace');
 
 window.addEventListener('dragenter', (event) => {
   if (!carriesFiles(event)) return;
   dragDepth += 1;
+  $('drop-overlay-message').textContent =
+    dropMode() === 'append' ? 'Drop PDF files to add their pages at the end' : 'Drop PDF files to open them';
   dropOverlay.hidden = false;
 });
 window.addEventListener('dragleave', (event) => {
@@ -129,7 +162,7 @@ window.addEventListener('drop', (event) => {
   event.preventDefault();
   dragDepth = 0;
   dropOverlay.hidden = true;
-  openFiles(event.dataTransfer.files);
+  loadFiles(event.dataTransfer.files, dropMode());
 });
 
 // ---------- Download ----------
@@ -246,6 +279,7 @@ function updateChrome(state) {
   $('page-stage').hidden = !hasPages;
   $('viewer-bar').hidden = !hasPages;
   $('workspace').classList.toggle('is-empty', !hasPages);
+  $('btn-add-pdf').disabled = !hasPages;
   downloadButton.disabled = !hasPages || state.exporting;
   downloadButton.setAttribute('aria-busy', String(state.exporting));
   updatePageButtons(state);

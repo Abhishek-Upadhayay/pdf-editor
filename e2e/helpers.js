@@ -30,10 +30,44 @@ export async function openPdf(page, ...payloads) {
   await page.locator('#input-open').setInputFiles(payloads);
 }
 
-/** Waits until every thumbnail image has been rendered. */
+/** Uses "Add PDF" to append pages from more files. */
+export async function addPdf(page, ...payloads) {
+  await page.locator('#input-add').setInputFiles(payloads);
+}
+
+/** Dispatches a file drop on the page, as if dragged in from the desktop. */
+export async function dropFiles(page, ...payloads) {
+  const dataTransfer = await page.evaluateHandle((list) => {
+    const dt = new DataTransfer();
+    for (const { bytes, name, mimeType } of list) {
+      dt.items.add(new File([new Uint8Array(bytes)], name, { type: mimeType }));
+    }
+    return dt;
+  }, payloads.map((p) => ({ bytes: [...p.buffer], name: p.name, mimeType: p.mimeType })));
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer });
+  const message = await page.locator('#drop-overlay-message').textContent();
+  await page.dispatchEvent('body', 'drop', { dataTransfer });
+  return message;
+}
+
+/**
+ * Waits for `count` thumbnails, with every one inside the sidebar's visible
+ * area rendered. Thumbnails further away render lazily, when scrolled to.
+ */
 export async function waitForThumbnails(page, count) {
   await expect(page.locator('.thumb-item')).toHaveCount(count);
-  await expect(page.locator('.thumb-image[src]')).toHaveCount(count);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const view = document.getElementById('sidebar').getBoundingClientRect();
+        return [...document.querySelectorAll('.thumb-item')].every((li) => {
+          const box = li.getBoundingClientRect();
+          const inView = box.bottom > view.top && box.top < view.bottom;
+          return !inView || li.querySelector('.thumb-image').hasAttribute('src');
+        });
+      }),
+    )
+    .toBe(true);
 }
 
 /** Waits until the main canvas exists and has non-white pixels. */
