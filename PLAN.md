@@ -115,6 +115,22 @@ full round trip.
 
 Each step: implement, add unit tests, check in a real browser, commit.
 
+**Status:** all steps done. Each step is its own commit (`git log`).
+
+### What changed from the plan while building
+
+- Thumbnails became an ARIA listbox of draggable items instead of buttons,
+  because Firefox doesn't start a drag from a `<button>`.
+- PDF.js 6 removed `PDFDocumentProxy.destroy()`. Documents are closed with
+  `loadingTask.destroy()`.
+- pdf-lib's error classes can't be identified (its ES5 build makes them all
+  plain `Error`s). Encrypted files are detected through `isEncrypted`
+  instead.
+- On screen, text is rendered without kerning or ligatures. Otherwise its
+  width differs from pdf-lib's output by a few pixels per line.
+- Browser tests use Playwright's own test runner. The sandbox can't keep a
+  dev server running between commands.
+
 ## Known V1 limitations (documented in the README)
 
 - Encrypted or password-protected PDFs are rejected. pdf-lib can't write

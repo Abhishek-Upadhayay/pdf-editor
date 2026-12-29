@@ -61,6 +61,7 @@ const currentIndex = (state) => state.pages.findIndex((p) => p.id === state.curr
 
 function getPdfPage(page) {
   const source = store.get().sources.get(page.sourceId);
+  if (!source) return Promise.reject(new Error(`Document ${page.sourceId} is closed.`));
   return source.pdfjsDoc.getPage(page.sourceIndex + 1);
 }
 
@@ -408,7 +409,8 @@ function updateChrome(state) {
   downloadButton.disabled = !hasPages || state.exporting;
   downloadButton.setAttribute('aria-busy', String(state.exporting));
   updatePageButtons(state);
-  const first = state.sources.values().next().value;
+  // Same file the download will be named after: the first page's.
+  const first = state.sources.get(state.pages[0]?.sourceId);
   document.title = first ? `${first.name} – PDF Editor` : 'PDF Editor';
 }
 store.subscribe(updateChrome);

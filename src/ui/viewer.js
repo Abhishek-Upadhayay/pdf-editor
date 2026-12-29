@@ -43,16 +43,20 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
   function scheduleRender() {
     cancelAnimationFrame(frame);
     stage.setAttribute('aria-busy', 'true');
-    frame = requestAnimationFrame(() => {
-      render().catch((error) => {
+    frame = requestAnimationFrame(async () => {
+      const myToken = ++token;
+      try {
+        await render(myToken);
+      } catch (error) {
+        // Failures of a render that has been superseded don't matter.
+        if (myToken !== token) return;
         console.error('Page rendering failed', error);
         stage.setAttribute('aria-busy', 'false');
-      });
+      }
     });
   }
 
-  async function render() {
-    const myToken = ++token;
+  async function render(myToken) {
     renderTask?.cancel();
     renderTask = null;
 

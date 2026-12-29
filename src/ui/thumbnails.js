@@ -19,11 +19,7 @@ function createSerialQueue() {
     while (pending.size > 0) {
       const [key, job] = pending.entries().next().value;
       pending.delete(key);
-      try {
-        await job();
-      } catch (error) {
-        console.error('Thumbnail rendering failed', error);
-      }
+      await job();
     }
     running = false;
   }
@@ -102,7 +98,12 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
 
   function schedule(item) {
     if (!item.visible || item.renderedKey === renderKey(item.page)) return;
-    queue.add(item.page.id, () => render(item));
+    queue.add(item.page.id, () =>
+      render(item).catch((error) => {
+        // A page removed (or a document closed) mid-render fails harmlessly.
+        if (items.get(item.page.id) === item) console.error('Thumbnail rendering failed', error);
+      }),
+    );
   }
 
   async function render(item) {

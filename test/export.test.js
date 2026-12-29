@@ -1,8 +1,9 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildPdf, outputFileName } from '../src/pdf/export.js';
 import { makeLabelledPdf, makeSignaturePng } from './fixtures.js';
 import {
+  allObjects,
   decodedStreams,
   fileContainsText,
   imageObjectCount,
@@ -91,6 +92,14 @@ describe('buildPdf', () => {
     const { bytes } = await buildPdf({ pages: [page('a', 1, 0), page('a', 1, 90)], sources });
     expect(await rotations(bytes)).toEqual([0, 90]);
     expect(await pageDictionaryCount(bytes)).toBe(2);
+  });
+
+  it('leaves no internal bookkeeping in the output', async () => {
+    const sources = await loadSources([['a', letterBytes, 'letter.pdf']]);
+    const { bytes } = await buildPdf({ pages: [page('a', 1), page('a', 0)], sources });
+    const { objects } = await allObjects(bytes);
+    const tagged = objects.filter(([, obj]) => obj instanceof PDFDict && obj.has(PDFName.of('PDFEditorSourcePage')));
+    expect(tagged).toEqual([]);
   });
 
   it('can export the same sources repeatedly', async () => {

@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test';
+import { addPdf, downloadPdf, files, openPdf, trackErrors, waitForPageCanvas, waitForThumbnails } from './helpers.js';
+
+test('a full editing session only talks to the app\'s own origin', async ({ page, baseURL }) => {
+  const errors = trackErrors(page);
+  const requests = [];
+  page.on('request', (request) => requests.push(request.url()));
+  // Content Security Policy violations (production build only).
+  await page.addInitScript(() => {
+    window.__cspViolations = [];
+    document.addEventListener('securitypolicyviolation', (e) => {
+      window.__cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`);
+    });
+  });
+
+  await page.goto('/');
+  await openPdf(page, await files.mixed());
+  await waitForThumbnails(page, 3);
+  await addPdf(page, await files.letter());
+  await waitForThumbnails(page, 7);
+  await page.locator('.thumb-item').first().click();
+  await waitForPageCanvas(page);
+  await page.getByRole('button', { name: 'Rotate page left' }).click();
+  await page.getByRole('button', { name: 'Add text' }).click();
+  await page.keyboard.type('Private note');
+  await page.keyboard.press('Escape');
+  await page.locator('#input-signature').setInputFiles(await files.signature());
+  await expect(page.locator('.annotation-image img')).toHaveAttribute('src', /^blob:/);
+  const { bytes } = await downloadPdf(page);
+  expect(bytes.length).toBeGreaterThan(1000);
+
+  const origin = new URL(baseURL).origin;
+  const external = requests.filter((url) => !url.startsWith(origin) && !/^(blob|data):/.test(url));
+  expect(external).toEqual([]);
+  expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+  expect(errors).toEqual([]);
+});

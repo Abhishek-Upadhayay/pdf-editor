@@ -104,6 +104,8 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
     const entry = { el, rotation: 0 };
 
     if (annotation.type === 'text') {
+      el.setAttribute('role', 'group');
+      el.title = 'Drag to move. Double-click or press Enter to edit. Delete removes it.';
       const input = document.createElement('textarea');
       input.className = 'annotation-input';
       input.readOnly = true;
@@ -125,7 +127,9 @@ export function createAnnotationLayer({ store, stage, scroll, viewer, editPages,
       handle.className = 'resize-handle';
       handle.title = 'Drag to resize';
       el.append(img, handle);
+      el.setAttribute('role', 'img');
       el.setAttribute('aria-label', 'Signature image');
+      el.title = 'Drag to move, drag the corner (or press + / −) to resize. Delete removes it.';
       entry.img = img;
     }
     return entry;
