@@ -4,140 +4,274 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light" />
     <title>PDF Editor</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <header class="toolbar" role="toolbar" aria-label="Document tools">
-      <div class="brand">PDF Editor</div>
-      <div class="toolbar-group" id="group-file">
-        <button type="button" id="btn-open" title="Open a PDF (replaces the current document)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          Open
-        </button>
-        <button type="button" id="btn-add-pdf" title="Add pages from other PDFs to the end" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg>
-          Add PDF
-        </button>
+    <header class="appbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="2" width="22" height="28" rx="4" fill="#2f5bea"/><path d="M9 10h10M9 15h10M9 20h6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="25" cy="24" r="6" fill="#fff"/><path d="M22.2 24.2l1.9 1.9 3.6-3.8" fill="none" stroke="#2f5bea" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="brand-name">PDF Editor</span>
       </div>
-      <div class="toolbar-group" id="group-page">
-        <button type="button" class="icon-only" id="btn-rotate-left" aria-label="Rotate page left" title="Rotate page left" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-        </button>
-        <button type="button" class="icon-only" id="btn-rotate-right" aria-label="Rotate page right" title="Rotate page right" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-        </button>
-        <button type="button" class="icon-only" id="btn-move-up" aria-label="Move page earlier" title="Move page earlier" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-        </button>
-        <button type="button" class="icon-only" id="btn-move-down" aria-label="Move page later" title="Move page later" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
-        </button>
-        <button type="button" class="icon-only danger" id="btn-delete-page" aria-label="Delete page" title="Delete page" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
-        </button>
+      <div class="document-info" id="document-info" hidden>
+        <span class="document-name" id="document-name"></span>
+        <span class="document-meta" id="document-meta"></span>
+        <span class="document-status" id="document-status" hidden>Unsaved changes</span>
       </div>
-      <div class="toolbar-group" id="group-insert">
-        <button type="button" id="btn-edit-text" aria-pressed="false" title="Click text that's already in the PDF to change it" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
-          Edit text
-        </button>
-        <button type="button" id="btn-add-text" title="Add a text box to this page" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>
-          Add text
-        </button>
-        <button type="button" id="btn-add-signature" title="Place a signature image (PNG, JPEG, WebP…) on this page" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-1 4-9 6-9s-1 9 1 9 3-5 4-5 1 4 3 4 2-2 4-2"/><path d="M3 21h18"/></svg>
-          Add signature
-        </button>
-        <input type="file" id="input-signature" accept="image/*" hidden />
-      </div>
-      <div class="toolbar-group selection-group" id="group-selection" role="group" aria-label="Selected item" hidden>
-        <span class="selection-label" id="selection-label"></span>
-        <span class="selection-controls" id="text-controls">
-          <label class="field">
-            <span class="visually-hidden">Font</span>
-            <select id="input-font-family" title="Font">
-              <option value="sans">Sans</option>
-              <option value="serif">Serif</option>
-              <option value="mono">Mono</option>
-            </select>
-          </label>
-          <button type="button" class="icon-only style-toggle" id="btn-bold" aria-pressed="false" aria-label="Bold" title="Bold"><b>B</b></button>
-          <button type="button" class="icon-only style-toggle" id="btn-italic" aria-pressed="false" aria-label="Italic" title="Italic"><i>I</i></button>
-          <label class="field">
-            Size
-            <input type="number" id="input-font-size" min="6" max="144" step="0.5" inputmode="decimal" />
-          </label>
-          <label class="field">
-            <span class="visually-hidden">Text color</span>
-            <input type="color" id="input-text-color" title="Text color" />
-          </label>
-        </span>
-        <button type="button" id="btn-restore-text" title="Undo the edit and bring back the original text" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-          Restore original
-        </button>
-        <button type="button" class="icon-only danger" id="btn-delete-annotation" aria-label="Delete selected item" title="Delete selected item (Delete)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-        <span class="field-warning" id="text-warning" hidden>Some characters aren't supported and will be saved as “?”</span>
-      </div>
-      <div class="toolbar-spacer"></div>
-      <div class="toolbar-group" id="group-output">
-        <button type="button" class="primary" id="btn-download" title="Download the edited PDF" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-          Download
-        </button>
-      </div>
+      <div class="appbar-spacer"></div>
+      <span class="privacy-note" title="Opening, editing, reading text and saving all happen in this browser. Nothing is uploaded.">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        Private: processed on this device
+      </span>
+      <button type="button" class="btn" id="btn-open" title="Open a PDF (replaces the current document)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        Open
+      </button>
+      <button type="button" class="btn btn-primary" id="btn-download" title="Download the edited PDF" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        Download
+      </button>
       <input type="file" id="input-open" accept="application/pdf,.pdf" multiple hidden />
       <input type="file" id="input-add" accept="application/pdf,.pdf" multiple hidden />
+      <input type="file" id="input-signature" accept="image/*" hidden />
     </header>
 
-    <main class="workspace" id="workspace">
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Editing tools">
+      <div class="tool-group" role="group" aria-label="Pages">
+        <span class="tool-group-label" aria-hidden="true">Pages</span>
+        <button type="button" class="tool" id="btn-add-pdf" title="Add pages from other PDFs to the end" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg>
+          <span>Add PDF</span>
+        </button>
+        <button type="button" class="tool icon-only" id="btn-rotate-left" aria-label="Rotate page left" title="Rotate page left" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+        <button type="button" class="tool icon-only" id="btn-rotate-right" aria-label="Rotate page right" title="Rotate page right" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+        <button type="button" class="tool icon-only" id="btn-move-up" aria-label="Move page earlier" title="Move page earlier" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+        </button>
+        <button type="button" class="tool icon-only" id="btn-move-down" aria-label="Move page later" title="Move page later" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+        </button>
+        <button type="button" class="tool icon-only danger" id="btn-delete-page" aria-label="Delete page" title="Delete page" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+        </button>
+      </div>
+      <div class="tool-group" role="group" aria-label="Edit">
+        <span class="tool-group-label" aria-hidden="true">Edit</span>
+        <button type="button" class="tool" id="btn-edit-text" aria-pressed="false" title="Change text that's already in the PDF, including text in scanned pages and images" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+          <span>Edit text</span>
+        </button>
+        <button type="button" class="tool" id="btn-add-text" title="Add a text box to this page" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>
+          <span>Add text</span>
+        </button>
+        <button type="button" class="tool" id="btn-add-signature" title="Place a signature image (PNG, JPEG, WebP…) on this page" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c3-1 4-9 6-9s-1 9 1 9 3-5 4-5 1 4 3 4 2-2 4-2"/><path d="M3 21h18"/></svg>
+          <span>Add signature</span>
+        </button>
+      </div>
+    </div>
+
+    <main class="workspace is-empty" id="workspace">
       <aside class="sidebar" id="sidebar" aria-label="Pages">
+        <div class="panel-header">
+          <span class="panel-title">Pages</span>
+          <span class="count-badge" id="page-count"></span>
+        </div>
         <ol class="thumbnails" id="thumbnails" role="listbox" aria-label="Pages (drag to reorder)"></ol>
       </aside>
 
       <section class="viewer" aria-label="Page view">
         <div class="viewer-scroll" id="viewer-scroll">
           <div class="empty-state" id="empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z"/><path d="M28 6v10h10"/><path d="M24 24v11M19 29l5-5 5 5"/></svg>
+            </div>
             <h1>Edit a PDF in your browser</h1>
-            <p>Your files stay on this device. Nothing is uploaded.</p>
+            <p class="empty-lead">Change text in any language, even in scanned pages. Rearrange pages, fill in and sign.</p>
             <div class="empty-actions">
-              <button type="button" class="primary" id="btn-open-empty">Choose a PDF</button>
+              <button type="button" class="btn btn-primary btn-large" id="btn-open-empty">Choose a PDF</button>
             </div>
             <p class="empty-hint">or drop PDF files anywhere on this page</p>
+            <ul class="feature-list">
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
+                <span><strong>Edit existing text</strong> Real text and text in images, read in over 100 languages</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                <span><strong>Organize pages</strong> Reorder, rotate, delete and merge PDFs</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c3-1 4-9 6-9s-1 9 1 9 3-5 4-5 1 4 3 4 2-2 4-2"/></svg>
+                <span><strong>Add text and signatures</strong> In Hindi, Arabic, Chinese, or any other script</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <span><strong>Private</strong> Files never leave this device</span>
+              </li>
+            </ul>
           </div>
           <div class="page-stage" id="page-stage" hidden></div>
         </div>
         <footer class="viewer-bar" id="viewer-bar" hidden>
           <div class="viewer-bar-group">
-            <button type="button" class="icon-only" id="btn-prev" aria-label="Previous page" title="Previous page (Page Up)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            <button type="button" class="tool icon-only" id="btn-prev" aria-label="Previous page" title="Previous page (Page Up)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
             <span class="viewer-bar-label" id="page-label" aria-live="polite"></span>
-            <button type="button" class="icon-only" id="btn-next" aria-label="Next page" title="Next page (Page Down)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            <button type="button" class="tool icon-only" id="btn-next" aria-label="Next page" title="Next page (Page Down)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
             </button>
           </div>
+          <div class="viewer-bar-divider" aria-hidden="true"></div>
           <div class="viewer-bar-group">
-            <button type="button" class="icon-only" id="btn-zoom-out" aria-label="Zoom out" title="Zoom out">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+            <button type="button" class="tool icon-only" id="btn-zoom-out" aria-label="Zoom out" title="Zoom out">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
             </button>
             <span class="viewer-bar-label zoom-label" id="zoom-label"></span>
-            <button type="button" class="icon-only" id="btn-zoom-in" aria-label="Zoom in" title="Zoom in">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <button type="button" class="tool icon-only" id="btn-zoom-in" aria-label="Zoom in" title="Zoom in">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
-            <button type="button" id="btn-fit" title="Fit page width">Fit width</button>
+            <button type="button" class="tool" id="btn-fit" title="Fit page width">Fit width</button>
           </div>
         </footer>
       </section>
+
+      <aside class="inspector" id="inspector" aria-label="Properties">
+        <section class="inspector-section" id="group-selection" role="group" aria-label="Selected item" hidden>
+          <div class="section-header">
+            <h2 class="section-title" id="selection-label"></h2>
+            <button type="button" class="btn btn-icon danger" id="btn-delete-annotation" aria-label="Delete selected item" title="Delete selected item (Delete)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+            </button>
+          </div>
+          <div class="field-stack" id="text-controls">
+            <label class="field">
+              <span class="field-label">Font</span>
+              <select id="input-font-family">
+                <option value="sans">Sans</option>
+                <option value="serif">Serif</option>
+                <option value="mono">Mono</option>
+              </select>
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">Size</span>
+                <input type="number" id="input-font-size" min="6" max="144" step="0.5" inputmode="decimal" />
+              </label>
+              <div class="field">
+                <span class="field-label" aria-hidden="true">Style</span>
+                <div class="segmented">
+                  <button type="button" class="segment" id="btn-bold" aria-pressed="false" aria-label="Bold" title="Bold"><b>B</b></button>
+                  <button type="button" class="segment" id="btn-italic" aria-pressed="false" aria-label="Italic" title="Italic"><i>I</i></button>
+                </div>
+              </div>
+              <label class="field field-color">
+                <span class="field-label">Color</span>
+                <input type="color" id="input-text-color" title="Text color" />
+              </label>
+            </div>
+            <p class="notice notice-warning" id="text-warning" hidden>Some characters aren't in any available font and will be saved as “?”</p>
+          </div>
+          <button type="button" class="btn btn-block" id="btn-restore-text" title="Undo the edit and bring back the original text" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            Restore original
+          </button>
+          <p class="section-hint" id="selection-hint"></p>
+        </section>
+
+        <section class="inspector-section" id="ocr-panel" aria-labelledby="ocr-title" hidden>
+          <div class="section-header">
+            <h2 class="section-title" id="ocr-title">Text in images</h2>
+          </div>
+          <p class="section-hint">For scans, photos and screenshots of text. The text is read on this device.</p>
+          <div class="field">
+            <span class="field-label" id="ocr-languages-heading">Languages</span>
+            <button type="button" class="btn btn-select" id="btn-ocr-languages" aria-labelledby="ocr-languages-heading ocr-languages-label" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+              <span id="ocr-languages-label">Detect automatically</span>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" id="btn-find-image-text" title="Read the text in this page's images, so it can be edited" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5"/></svg>
+            <span id="find-image-text-label">Find text in images</span>
+          </button>
+          <div class="progress" id="ocr-progress" hidden><div class="progress-bar" id="ocr-progress-bar"></div></div>
+          <p class="section-status" id="ocr-status" aria-live="polite"></p>
+        </section>
+
+        <section class="inspector-section" id="page-panel" aria-labelledby="page-panel-title">
+          <div class="section-header">
+            <h2 class="section-title" id="page-panel-title">Page</h2>
+          </div>
+          <dl class="facts">
+            <div><dt>Page</dt><dd id="page-info-number"></dd></div>
+            <div><dt>Size</dt><dd id="page-info-size"></dd></div>
+            <div><dt>Rotation</dt><dd id="page-info-rotation"></dd></div>
+            <div><dt>Edits</dt><dd id="page-info-edits"></dd></div>
+          </dl>
+          <div class="tips">
+            <h3>Tips</h3>
+            <ul>
+              <li><kbd>Edit text</kbd> changes any text on the page. Scanned pages are read as soon as you turn it on.</li>
+              <li>Drag thumbnails to reorder pages.</li>
+              <li>Select a text box or signature to change it here. Arrow keys move it; <kbd>Del</kbd> removes it.</li>
+            </ul>
+          </div>
+        </section>
+      </aside>
     </main>
 
+    <dialog class="dialog" id="ocr-language-dialog" aria-labelledby="ocr-dialog-title">
+      <form method="dialog" class="dialog-form" id="ocr-language-form">
+        <header class="dialog-header">
+          <h2 id="ocr-dialog-title">Languages to read</h2>
+          <button type="submit" value="cancel" class="btn btn-icon" aria-label="Close" formnovalidate>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </header>
+        <div class="dialog-body">
+          <label class="choice">
+            <input type="radio" name="ocr-mode" value="auto" checked />
+            <span>
+              <strong>Detect automatically</strong>
+              <small>Finds the script of each image and reads it with English, which most documents mix in.</small>
+            </span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="ocr-mode" value="manual" />
+            <span>
+              <strong>Choose languages</strong>
+              <small>Best results. Pick up to three languages the document is written in.</small>
+            </span>
+          </label>
+          <div class="language-picker" id="language-picker">
+            <div class="language-chips" id="language-chips" aria-live="polite"></div>
+            <input type="search" class="input" id="language-search" placeholder="Search languages" aria-label="Search languages" autocomplete="off" />
+            <ul class="language-list" id="language-list" aria-label="Languages"></ul>
+          </div>
+        </div>
+        <footer class="dialog-footer">
+          <span class="dialog-note" id="language-note"></span>
+          <button type="submit" value="cancel" class="btn" formnovalidate>Cancel</button>
+          <button type="submit" value="apply" class="btn btn-primary" id="btn-apply-languages">Read text</button>
+        </footer>
+      </form>
+    </dialog>
+
     <div class="drop-overlay" id="drop-overlay" hidden>
-      <div class="drop-overlay-message" id="drop-overlay-message">Drop PDF files to open them</div>
+      <div class="drop-overlay-message">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        <span id="drop-overlay-message">Drop PDF files to open them</span>
+      </div>
     </div>
     <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
     <script type="module" src="/src/main.js"></script>

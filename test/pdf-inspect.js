@@ -76,6 +76,41 @@ export async function fileContainsText(bytes, text) {
   return streams.some((s) => s.includes(text) || s.toUpperCase().includes(hex));
 }
 
+/**
+ * The lines of text on a page as PDF.js reads them, top to bottom: items on
+ * the same baseline, left to right, spaces included.
+ * @returns {Promise<Array<{ y: number, text: string, left: number, right: number, items: object[] }>>}
+ */
+export async function textLines(bytes, pageIndex = 0) {
+  const pdf = await openWithPdfjs(bytes);
+  const content = await (await pdf.getPage(pageIndex + 1)).getTextContent();
+  await pdf.loadingTask.destroy();
+  const lines = [];
+  for (const item of content.items) {
+    if (!item.str) continue;
+    const y = item.transform[5];
+    // Marks raised or lowered by the shaper stay on their line.
+    let line = lines.find((l) => Math.abs(l.y - y) < 0.3 * (item.height || 1));
+    if (!line) {
+      line = { y, items: [] };
+      lines.push(line);
+    }
+    line.items.push(item);
+  }
+  return lines
+    .sort((a, b) => b.y - a.y)
+    .map((line) => {
+      const items = line.items.sort((a, b) => a.transform[4] - b.transform[4]);
+      return {
+        y: line.y,
+        items,
+        text: items.map((i) => i.str).join(''),
+        left: Math.min(...items.map((i) => i.transform[4])),
+        right: Math.max(...items.map((i) => i.transform[4] + i.width)),
+      };
+    });
+}
+
 /** Text items per page, with their transforms, as PDF.js reports them. */
 export async function textItems(bytes) {
   const pdf = await openWithPdfjs(bytes);
@@ -130,6 +165,54 @@ export async function imagePlacements(bytes) {
 export async function imageObjectCount(bytes) {
   const { objects } = await allObjects(bytes);
   return objects.filter(([, obj]) => obj?.dict?.get(PDFName.of('Subtype')) === PDFName.of('Image')).length;
+}
+
+/**
+ * The images in a PDF (not their soft masks), decoded to RGB: JPEG through
+ * @napi-rs/canvas, Flate-compressed RGB or gray as written by pdf-lib.
+ * @returns {Promise<Array<{ width: number, height: number, filter: string, rgb: (x: number, y: number) => number[] }>>}
+ */
+export async function decodedImages(bytes) {
+  const { loadImage, createCanvas } = await import('@napi-rs/canvas');
+  const { objects } = await allObjects(bytes);
+  const masks = new Set(objects.map(([, o]) => o?.dict?.get(PDFName.of('SMask'))).filter(Boolean).map(String));
+  const out = [];
+  for (const [ref, obj] of objects) {
+    if (!(obj instanceof PDFRawStream) || obj.dict.get(PDFName.of('Subtype')) !== PDFName.of('Image') || masks.has(String(ref))) continue;
+    const width = obj.dict.lookup(PDFName.of('Width')).asNumber();
+    const height = obj.dict.lookup(PDFName.of('Height')).asNumber();
+    const filter = String(obj.dict.get(PDFName.of('Filter')) ?? '');
+    let rgb;
+    if (filter === '/DCTDecode') {
+      const image = await loadImage(Buffer.from(obj.getContents()));
+      const canvas = createCanvas(width, height);
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+      rgb = (x, y) => [data[(y * width + x) * 4], data[(y * width + x) * 4 + 1], data[(y * width + x) * 4 + 2]];
+    } else {
+      const data = inflateSync(Buffer.from(obj.getContents()));
+      const space = String(obj.dict.get(PDFName.of('ColorSpace')));
+      const channels = space === '/DeviceGray' ? 1 : 3;
+      rgb = (x, y) => {
+        const i = (y * width + x) * channels;
+        return channels === 1 ? [data[i], data[i], data[i]] : [data[i], data[i + 1], data[i + 2]];
+      };
+    }
+    out.push({ width, height, filter, ref: String(ref), rgb });
+  }
+  return out;
+}
+
+/** The darkest pixel value (0–255, averaged over RGB) in a rectangle of an image. */
+export function darkest(image, [x0, y0, x1, y1]) {
+  let min = 255;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const [r, g, b] = image.rgb(x, y);
+      min = Math.min(min, (r + g + b) / 3);
+    }
+  }
+  return min;
 }
 
 /** Link destinations per output page: index of the target page, or null. */

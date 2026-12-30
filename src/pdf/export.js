@@ -1,7 +1,9 @@
-import { PDFDocument, degrees, rgb } from 'pdf-lib';
-import { bottomLeftCorner, textLineOrigin } from '../geometry.js';
-import { DEFAULT_TEXT_METRICS, describeFont, metricsFor, parseHexColor, sanitizeText } from '../text.js';
-import { eraseTextRegions } from './edit-text.js';
+import { PDFDocument, degrees } from 'pdf-lib';
+import { bottomLeftCorner } from '../geometry.js';
+import { DEFAULT_TEXT_METRICS, metricsFor } from '../text.js';
+import { standardCatalog } from '../text/catalog.js';
+import { createTextWriter } from './draw-text.js';
+import { applyPageEdits } from './page-edits.js';
 import {
   removeUnreachableObjects,
   rewireStrayPageReferences,
@@ -18,9 +20,20 @@ import {
  * @param {Map<string, { bytes: Uint8Array }>} [doc.images] - PNG images by id
  * @param {object} [doc.textMetrics] - as measured on screen: one
  *   { lineHeight, baseline } for every font, or an object keyed by font name
+ * @param {Function} [doc.cleanImage] - makes edited copies of images whose
+ *   text was changed (see page-edits.js)
+ * @param {{ catalog: object, getFont: (file: string) => Promise<any> }} [doc.fonts] - the
+ *   fonts text can use (see text/catalog.js); standard fonts only if omitted
  * @returns {Promise<{ bytes: Uint8Array, replacedCharacters: number }>}
  */
-export async function buildPdf({ pages, sources, images = new Map(), textMetrics = DEFAULT_TEXT_METRICS }) {
+export async function buildPdf({
+  pages,
+  sources,
+  images = new Map(),
+  textMetrics = DEFAULT_TEXT_METRICS,
+  cleanImage,
+  fonts = { catalog: standardCatalog(), getFont: () => Promise.reject(new Error('No fonts available.')) },
+}) {
   if (pages.length === 0) throw new Error('The document has no pages to save.');
 
   const out = await PDFDocument.create();
@@ -42,7 +55,7 @@ export async function buildPdf({ pages, sources, images = new Map(), textMetrics
     indices.forEach((index, i) => copies.set(sourceTagKey(sourceId, index), copied[i]));
   }
 
-  const drawing = createAnnotationDrawer(out, { images, textMetrics });
+  const drawing = createAnnotationDrawer(out, { images, textMetrics, fonts });
   const used = new Set();
   for (const page of pages) {
     const tag = sourceTagKey(page.sourceId, page.sourceIndex);
@@ -54,13 +67,13 @@ export async function buildPdf({ pages, sources, images = new Map(), textMetrics
     used.add(tag);
     out.addPage(pdfPage);
     pdfPage.setRotation(degrees(page.rotation));
-    // Existing text that was edited: remove the original characters before
-    // drawing their replacements.
-    const erased = page.annotations.filter((a) => a.replaces).map((a) => a.replaces.region);
-    if (erased.length) eraseTextRegions(out, pdfPage, erased);
+    // Existing text that was edited: remove the original characters (and
+    // clean text out of images) before drawing the replacements.
+    await applyPageEdits(out, pdfPage, page, { source: sources.get(page.sourceId), cleanImage });
     for (const annotation of page.annotations) await drawing.draw(pdfPage, annotation);
   }
 
+  await drawing.finish();
   rewireStrayPageReferences(out);
   await out.flush();
   removeUnreachableObjects(out);
@@ -72,19 +85,10 @@ export async function buildPdf({ pages, sources, images = new Map(), textMetrics
  * once, on first use, however often they appear. Annotations become part of
  * the page content (they are "flattened"), so every PDF viewer shows them.
  */
-function createAnnotationDrawer(out, { images, textMetrics }) {
-  const fonts = new Map(); // standard font name -> { font, charset }
+function createAnnotationDrawer(out, { images, textMetrics, fonts }) {
+  const writer = createTextWriter(out, fonts);
   const embeddedImages = new Map();
-
-  async function fontFor(annotation) {
-    const { name } = describeFont(annotation.font);
-    if (!fonts.has(name)) {
-      const font = await out.embedFont(name);
-      fonts.set(name, { font, charset: new Set(font.getCharacterSet()) });
-    }
-    return fonts.get(name);
-  }
-  const state = { replacedCharacters: 0 };
+  let replacedCharacters = 0;
 
   async function drawImage(pdfPage, annotation) {
     const image = images.get(annotation.imageId);
@@ -100,36 +104,19 @@ function createAnnotationDrawer(out, { images, textMetrics }) {
     });
   }
 
-  async function drawText(pdfPage, annotation) {
-    if (!annotation.text.trim()) return;
-    const { font, charset } = await fontFor(annotation);
-    const metrics = metricsFor(textMetrics, annotation.font);
-    const { text, replaced } = sanitizeText(annotation.text, charset);
-    state.replacedCharacters += replaced;
-    const { r, g, b } = parseHexColor(annotation.color);
-
-    text.split('\n').forEach((line, lineIndex) => {
-      if (!line.trim()) return; // blank lines only take up space
-      const origin = textLineOrigin(annotation, lineIndex, metrics);
-      pdfPage.drawText(line, {
-        x: origin.x,
-        y: origin.y,
-        font,
-        size: annotation.fontSize,
-        color: rgb(r, g, b),
-        rotate: degrees(annotation.rotation),
-      });
-    });
-  }
-
   return {
     get replacedCharacters() {
-      return state.replacedCharacters;
+      return replacedCharacters;
     },
     async draw(pdfPage, annotation) {
-      if (annotation.type === 'text') await drawText(pdfPage, annotation);
-      else if (annotation.type === 'image') await drawImage(pdfPage, annotation);
+      if (annotation.type === 'text') {
+        if (!annotation.text.trim()) return;
+        replacedCharacters += await writer.draw(pdfPage, annotation, metricsFor(textMetrics, annotation.font));
+      } else if (annotation.type === 'image') {
+        await drawImage(pdfPage, annotation);
+      }
     },
+    finish: () => writer.finish(),
   };
 }
 

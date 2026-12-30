@@ -95,9 +95,20 @@ function initialState(ctm) {
 const copyState = (s) => ({ ...s, fill: { ...s.fill }, stroke: { ...s.stroke } });
 
 /**
- * Lays out the text of a pdf-lib page.
+ * Lays out the text of a pdf-lib page, and notes where images are drawn.
  * @param {import('pdf-lib').PDFPage} pdfPage
- * @returns {{ glyphs: Glyph[], root: StreamContext | null, problems: string[] }}
+ * @returns {{ glyphs: Glyph[], images: ImageDraw[], root: StreamContext | null, problems: string[] }}
+ *
+ * @typedef {object} ImageDraw - one image XObject drawn by a "Do"
+ * @property {StreamContext} context
+ * @property {number} op - operation index in `context.operations`
+ * @property {number[]} path - op indices from the page content down to the "Do"
+ * @property {number[]} ctm - maps the image's unit square to user space
+ * @property {import('pdf-lib').PDFStream} stream - the image XObject
+ * @property {number} width - in pixels
+ * @property {number} height
+ * @property {boolean} isMask - a stencil mask, painted in `fill`
+ * @property {number[] | null} fill - RGB of the fill color, for masks
  *
  * @typedef {object} StreamContext - one content stream as run in one place
  * @property {Uint8Array} bytes
@@ -128,18 +139,36 @@ const copyState = (s) => ({ ...s, fill: { ...s.fill }, stroke: { ...s.stroke } }
 export function layoutPageText(pdfPage) {
   const problems = [];
   const glyphs = [];
+  const images = [];
 
   let bytes;
   try {
     bytes = pageContentBytes(pdfPage);
   } catch (error) {
-    return { glyphs, root: null, problems: [`Page content can't be read: ${error.message}`] };
+    return { glyphs, images, root: null, problems: [`Page content can't be read: ${error.message}`] };
   }
 
   const root = makeContext(bytes, null, -1, null, pdfPage.node.Resources(), problems);
-  if (!root) return { glyphs, root: null, problems };
-  run(root, initialState(IDENTITY), glyphs, problems, new Set());
-  return { glyphs, root, problems };
+  if (!root) return { glyphs, images, root: null, problems };
+  run(root, initialState(IDENTITY), { glyphs, images }, problems, new Set());
+  return { glyphs, images, root, problems };
+}
+
+/** Op indices from the page content down to `op` in `context`. */
+export function operationPath(context, op) {
+  const path = [op];
+  for (let c = context; c.parent; c = c.parent) path.unshift(c.parentOp);
+  return path;
+}
+
+/** The stream context and operation a path points to, or null. */
+export function findOperation(root, path) {
+  let context = root;
+  for (const op of path.slice(0, -1)) {
+    context = context?.children.find((child) => child.parentOp === op);
+  }
+  const op = path.at(-1);
+  return context && context.operations[op] ? { context, op } : null;
 }
 
 function pageContentBytes(pdfPage) {
@@ -177,7 +206,8 @@ function makeContext(bytes, parent, parentOp, form, resources, problems) {
   }
 }
 
-function run(context, startState, glyphs, problems, activeForms) {
+function run(context, startState, found, problems, activeForms) {
+  const { glyphs, images } = found;
   let gs = startState;
   const stack = [];
   let tm = null;
@@ -370,6 +400,24 @@ function run(context, startState, glyphs, problems, activeForms) {
         const xobject = lookupResource(context.resources, 'XObject', operands.at(-1).raw);
         if (!(xobject instanceof PDFStream)) break;
         const subtype = xobject.dict.lookup(PDFName.of('Subtype'));
+        if (subtype instanceof PDFName && subtype.decodeText() === 'Image') {
+          const size = (key) => xobject.dict.lookup(PDFName.of(key));
+          const width = size('Width');
+          const height = size('Height');
+          const mask = xobject.dict.lookup(PDFName.of('ImageMask'));
+          images.push({
+            context,
+            op: index,
+            path: operationPath(context, index),
+            ctm: gs.ctm,
+            stream: xobject,
+            width: width instanceof PDFNumber ? width.asNumber() : 0,
+            height: height instanceof PDFNumber ? height.asNumber() : 0,
+            isMask: mask?.asBoolean?.() === true,
+            fill: toRgb(gs.fill.components, gs.fill.values),
+          });
+          break;
+        }
         if (!(subtype instanceof PDFName) || subtype.decodeText() !== 'Form') break;
         if (activeForms.has(xobject) || activeForms.size >= MAX_FORM_DEPTH) {
           problems.push('Form XObjects nest too deeply.');
@@ -394,7 +442,7 @@ function run(context, startState, glyphs, problems, activeForms) {
         const childState = copyState(gs);
         childState.ctm = multiply(matrix, gs.ctm);
         activeForms.add(xobject);
-        run(child, childState, glyphs, problems, activeForms);
+        run(child, childState, found, problems, activeForms);
         activeForms.delete(xobject);
         break;
       }

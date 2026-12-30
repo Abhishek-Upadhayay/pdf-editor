@@ -1,4 +1,4 @@
-import { DEFAULT_TEXT_METRICS, FONT_FAMILIES, TEXT_LINE_HEIGHT, cssFont } from '../text.js';
+import { DEFAULT_TEXT_METRICS, FONT_FAMILIES, SCREEN_FAMILY, TEXT_LINE_HEIGHT, cssFont, describeFont } from '../text.js';
 
 // Browsers round font ascents and baselines to whole pixels. Measuring at a
 // large size keeps that rounding small relative to the font, so the result
@@ -33,9 +33,10 @@ export async function measureTextMetrics() {
   const names = Object.values(FONT_FAMILIES).flatMap((family) => family.fonts);
   await Promise.all(
     names.map((name) => {
-      const { family, weight, style } = cssFont(name);
+      const { weight, style } = cssFont(name);
+      const family = SCREEN_FAMILY[describeFont(name).family];
       // Measure whatever font the browser falls back to if one fails: that is what shows.
-      return document.fonts.load(`${style} ${weight} ${PROBE_SIZE}px ${family}`).catch(() => {});
+      return document.fonts.load(`${style} ${weight} ${PROBE_SIZE}px '${family}'`).catch(() => {});
     }),
   );
   const metrics = {};

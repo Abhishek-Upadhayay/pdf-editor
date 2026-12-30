@@ -1,6 +1,6 @@
 import { PDFDict, PDFName } from 'pdf-lib';
 import { PdfString, formatNumber, formatTextArray, spliceContent } from './content-stream.js';
-import { glyphsInRegion, layoutPageText, regionCoverage } from './text-layout.js';
+import { findOperation, glyphsInRegion, layoutPageText, regionCoverage } from './text-layout.js';
 
 /**
  * Editing text that is already in a PDF happens in two halves:
@@ -20,6 +20,11 @@ const layouts = new WeakMap();
 function layoutOf(pdfPage) {
   if (!layouts.has(pdfPage.node)) layouts.set(pdfPage.node, layoutPageText(pdfPage));
   return layouts.get(pdfPage.node);
+}
+
+/** Where images are drawn on an (original) page; see text-layout.js. */
+export function imageDrawsOf(pdfPage) {
+  return layoutOf(pdfPage).images;
 }
 
 // ---------- Looking at existing text ----------
@@ -71,7 +76,11 @@ export function inspectTextRegion(pdfPage, region) {
     return { editable: false, reason: `This text uses a font or layout the editor can't change yet.${why}` };
   }
   if (found.some((g) => g.renderMode === 3 || g.renderMode === 7)) {
-    return { editable: false, reason: 'This text is invisible, as in scanned pages, where the visible text is part of an image.' };
+    return {
+      editable: false,
+      invisible: true,
+      reason: 'This text is invisible, as in scanned pages, where the visible text is part of an image.',
+    };
   }
   if (found.some((g) => g.renderMode >= 4)) {
     return { editable: false, reason: 'This text is used as a clipping shape, so it can\'t be changed.' };
@@ -98,15 +107,41 @@ export function inspectTextRegion(pdfPage, region) {
  * @returns {number} how many characters were removed
  */
 export function eraseTextRegions(doc, pdfPage, regions) {
-  if (regions.length === 0) return 0;
+  return editPageContent(doc, pdfPage, { regions }).erased;
+}
+
+/**
+ * Edits a page's existing content: removes the characters in `regions`, and
+ * draws other image XObjects in place of some image draws (an image with
+ * text taken out). Each image draw is named by its path (see
+ * text-layout.js); the original image is no longer used by this page.
+ * @param {{ regions?: object[], images?: Array<{ path: number[], ref: import('pdf-lib').PDFRef }> }} changes
+ * @returns {{ erased: number, replacedImages: number }}
+ */
+export function editPageContent(doc, pdfPage, { regions = [], images = [] }) {
+  if (regions.length === 0 && images.length === 0) return { erased: 0, replacedImages: 0 };
   const { glyphs, root } = layoutPageText(pdfPage);
-  if (!root) return 0;
+  if (!root) return { erased: 0, replacedImages: 0 };
 
   const remove = new Set();
   for (const region of regions) {
     for (const glyph of glyphsInRegion(glyphs, region)) remove.add(glyph);
   }
-  if (remove.size === 0) return 0;
+
+  const edits = new Map(); // context -> content edits
+  const addEdit = (context, edit) => {
+    if (!edits.has(context)) edits.set(context, []);
+    edits.get(context).push(edit);
+  };
+
+  let replacedImages = 0;
+  for (const { path, ref } of images) {
+    const found = findOperation(root, path);
+    const operation = found?.context.operations[found.op];
+    if (operation?.operator !== 'Do') continue;
+    addEdit(found.context, { start: operation.start, end: operation.end, op: found.op, xobject: { ref } });
+    replacedImages += 1;
+  }
 
   // Group every glyph (kept or not) by stream and operation.
   const byOperation = new Map(); // context -> Map(op -> glyphs)
@@ -117,20 +152,18 @@ export function eraseTextRegions(doc, pdfPage, regions) {
     ops.get(glyph.op).push(glyph);
   }
 
-  const edits = new Map(); // context -> content edits
   for (const [context, ops] of byOperation) {
     for (const [op, opGlyphs] of ops) {
       if (!opGlyphs.some((g) => remove.has(g))) continue;
       const text = rewriteTextOperation(context.operations[op], opGlyphs, remove);
       if (text === null) continue;
-      if (!edits.has(context)) edits.set(context, []);
-      edits.get(context).push({ start: context.operations[op].start, end: context.operations[op].end, text });
+      addEdit(context, { start: context.operations[op].start, end: context.operations[op].end, text });
     }
   }
 
-  writeContext(doc, pdfPage, root, edits);
+  if (edits.size) writeContext(doc, pdfPage, root, edits);
   layouts.delete(pdfPage.node);
-  return remove.size;
+  return { erased: remove.size, replacedImages };
 }
 
 /**
@@ -217,6 +250,20 @@ function needsRewrite(context, edits, memo = new Map()) {
   return result;
 }
 
+/** PDF names may contain #xx escapes; pdf-lib wants them decoded. */
+const decodeName = (raw) => raw.replace(/#([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+
+/**
+ * Whether a "Do" in `context`, or in a form it draws that shares its
+ * resources, still uses the XObject `raw`, apart from `except` ops.
+ */
+function usesXObject(context, raw, except = new Set()) {
+  const used = context.operations.some(
+    (op, i) => op.operator === 'Do' && op.operands.at(-1)?.raw === raw && !except.has(i),
+  );
+  return used || context.children.some((child) => !child.ownResources && usesXObject(child, raw));
+}
+
 function uniqueName(dict, base) {
   let n = 1;
   while (dict?.has(PDFName.of(`${base}_e${n}`))) n += 1;
@@ -238,19 +285,33 @@ function copyResources(doc, resources) {
  * @returns {import('pdf-lib').PDFRef | null} the new form, for nested streams
  */
 function writeContext(doc, pdfPage, context, edits) {
-  const own = [...(edits.get(context) ?? [])];
-  let resources = null; // copied lazily, only if a nested form changes
-
+  const own = [];
+  // "Do" operations that should draw another XObject under a new name.
+  const renames = [];
+  for (const edit of edits.get(context) ?? []) {
+    if (edit.xobject) renames.push(edit);
+    else own.push(edit);
+  }
   for (const child of context.children) {
     if (!needsRewrite(child, edits)) continue;
-    const formRef = writeContext(doc, pdfPage, child, edits);
-    resources ??= copyResources(doc, context.resources);
-    const xobjects = resources.lookup(PDFName.of('XObject'), PDFDict);
     const operation = context.operations[child.parentOp];
-    const base = operation.operands.at(-1).raw.replace(/#/g, '');
-    const newName = uniqueName(xobjects, base);
-    xobjects.set(PDFName.of(newName), formRef);
-    own.push({ start: operation.start, end: operation.end, text: `/${newName} Do` });
+    renames.push({ start: operation.start, end: operation.end, op: child.parentOp, xobject: { ref: writeContext(doc, pdfPage, child, edits) } });
+  }
+
+  let resources = null; // copied only if a name has to be added
+  if (renames.length) {
+    resources = copyResources(doc, context.resources);
+    const xobjects = resources.lookup(PDFName.of('XObject'), PDFDict);
+    const renamed = new Set(renames.map((r) => r.op));
+    for (const { start, end, op, xobject } of renames) {
+      const raw = context.operations[op].operands.at(-1).raw;
+      const newName = uniqueName(xobjects, raw.replace(/#/g, ''));
+      xobjects.set(PDFName.of(newName), xobject.ref);
+      own.push({ start, end, text: `/${newName} Do` });
+      // The original is out of this copy of the resources once nothing
+      // here draws it, so it leaves the file unless another page uses it.
+      if (!usesXObject(context, raw, renamed)) xobjects.delete(PDFName.of(decodeName(raw)));
+    }
   }
 
   const bytes = spliceContent(context.bytes, own);

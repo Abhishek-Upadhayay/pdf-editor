@@ -6,6 +6,7 @@ import {
   makeMixedPdf,
   makeSignaturePng,
 } from '../test/fixtures.js';
+import { ARABIC_SCAN_LINES, HINDI_SCAN_LINES, makeScannedPdf } from '../test/image-fixtures.js';
 import { makeContentPdf, makeFormPdf } from '../test/text-fixtures.js';
 
 export const files = {
@@ -16,6 +17,18 @@ export const files = {
   notPdf: async () => ({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('just some text') }),
   signature: async () => ({ name: 'signature.png', mimeType: 'image/png', buffer: makeSignaturePng() }),
   letterhead: async () => ({ name: 'letterhead.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeFormPdf()) }),
+  scan: async () => ({ name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeScannedPdf({ format: 'jpeg' })) }),
+  hindiScan: async () => ({
+    name: 'hindi-scan.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await makeScannedPdf({ format: 'jpeg', lines: HINDI_SCAN_LINES, script: 'hindi' })),
+  }),
+  arabicScan: async () => ({
+    name: 'arabic-scan.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await makeScannedPdf({ lines: ARABIC_SCAN_LINES, script: 'arabic' })),
+  }),
+  searchableScan: async () => ({ name: 'searchable-scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeScannedPdf({ textLayer: true })) }),
   code: async () => ({
     name: 'code.pdf',
     mimeType: 'application/pdf',

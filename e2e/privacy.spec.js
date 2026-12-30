@@ -54,3 +54,35 @@ test('a full editing session only talks to the app\'s own origin', async ({ page
   expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('reading text in images (OCR) runs on this device too', async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  const errors = trackErrors(page);
+  const requests = [];
+  // Requests from workers (the OCR engine runs in one) count too.
+  page.context().on('request', (request) => requests.push(request.url()));
+  await page.addInitScript(() => {
+    window.__cspViolations = [];
+    document.addEventListener('securitypolicyviolation', (e) => {
+      window.__cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`);
+    });
+  });
+
+  await page.goto('/');
+  await openPdf(page, await files.scan());
+  await waitForThumbnails(page, 1);
+  // A scanned page is read as soon as Edit text is on.
+  await startEditingText(page);
+  const line = page.getByRole('button', { name: 'Edit text in image: Total due: 1,250.00' });
+  await expect(line).toBeVisible({ timeout: 60_000 });
+  await line.click();
+  await page.keyboard.type(' paid');
+  await page.keyboard.press('Escape');
+  await downloadPdf(page);
+
+  const origin = new URL(baseURL).origin;
+  expect(requests.some((url) => url.includes('/tesseract/lang/eng.traineddata'))).toBe(true);
+  expect(requests.filter((url) => !url.startsWith(origin) && !/^(blob|data):/.test(url))).toEqual([]);
+  expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+  expect(errors).toEqual([]);
+});

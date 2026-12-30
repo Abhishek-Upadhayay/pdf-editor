@@ -1,0 +1,2013 @@
+{
+ "comment": "Files downloaded by scripts/prepare-assets.mjs when the app is built or started. Each is checked against its SHA-256 (base64) before use.",
+ "entries": [
+  {
+   "group": "ocr",
+   "id": "afr",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/afr@1.0.0/4.0.0_best_int/afr.traineddata.gz",
+   "dest": "tesseract/lang/afr.traineddata.gz",
+   "size": 1834273,
+   "sha256": "oqnsFjHk0agPiVGL1gxoBGTTuHr6FIMXiFnBrxn9yd8="
+  },
+  {
+   "group": "ocr",
+   "id": "amh",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/amh@1.0.0/4.0.0_best_int/amh.traineddata.gz",
+   "dest": "tesseract/lang/amh.traineddata.gz",
+   "size": 2366946,
+   "sha256": "8WRISf1q+1h/ey/qGbAqXAoqLxOMsE/3zwJyzmbii4A="
+  },
+  {
+   "group": "ocr",
+   "id": "ara",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ara@1.0.0/4.0.0_best_int/ara.traineddata.gz",
+   "dest": "tesseract/lang/ara.traineddata.gz",
+   "size": 1661906,
+   "sha256": "9HRsRLAjQt1bPU8BmAAPR9fEnxoinmPg9DbAWS3Nljk="
+  },
+  {
+   "group": "ocr",
+   "id": "asm",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/asm@1.0.0/4.0.0_best_int/asm.traineddata.gz",
+   "dest": "tesseract/lang/asm.traineddata.gz",
+   "size": 1469955,
+   "sha256": "2SyLfMpE0+Gc+KqsCY7KdKywRKnWjsYUWBr+sXwXqiA="
+  },
+  {
+   "group": "ocr",
+   "id": "aze",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/aze@1.0.0/4.0.0_best_int/aze.traineddata.gz",
+   "dest": "tesseract/lang/aze.traineddata.gz",
+   "size": 1664212,
+   "sha256": "JlLywl10WC9Nzg3sb+b5xPDORFyTFkLMadtwevBN6KM="
+  },
+  {
+   "group": "ocr",
+   "id": "aze_cyrl",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/aze_cyrl@1.0.0/4.0.0_best_int/aze_cyrl.traineddata.gz",
+   "dest": "tesseract/lang/aze_cyrl.traineddata.gz",
+   "size": 996769,
+   "sha256": "ryshDDvMEvPdDZ3fiM6yR3F9QyRGcwFDPVpK4gvrgF0="
+  },
+  {
+   "group": "ocr",
+   "id": "bel",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/bel@1.0.0/4.0.0_best_int/bel.traineddata.gz",
+   "dest": "tesseract/lang/bel.traineddata.gz",
+   "size": 2106984,
+   "sha256": "ZC/SDrBK5isheADLOdCb7gMFVMzuN3UcxOTtqspRysI="
+  },
+  {
+   "group": "ocr",
+   "id": "ben",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ben@1.0.0/4.0.0_best_int/ben.traineddata.gz",
+   "dest": "tesseract/lang/ben.traineddata.gz",
+   "size": 1373429,
+   "sha256": "p8H9Fwt5bWuNAbQB1L/MVECfR7MTogDp43Vs4g10JyU="
+  },
+  {
+   "group": "ocr",
+   "id": "bod",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/bod@1.0.0/4.0.0_best_int/bod.traineddata.gz",
+   "dest": "tesseract/lang/bod.traineddata.gz",
+   "size": 1269959,
+   "sha256": "5DqOlv932Qwlv0AbUoK951jZ0UddcBfIxve/pAOa2xw="
+  },
+  {
+   "group": "ocr",
+   "id": "bos",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/bos@1.0.0/4.0.0_best_int/bos.traineddata.gz",
+   "dest": "tesseract/lang/bos.traineddata.gz",
+   "size": 1155304,
+   "sha256": "MwTeCY298Abrs2XU9Rh2hujrfnc4mawdHS1lpgRi7Hw="
+  },
+  {
+   "group": "ocr",
+   "id": "bre",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/bre@1.0.0/4.0.0_best_int/bre.traineddata.gz",
+   "dest": "tesseract/lang/bre.traineddata.gz",
+   "size": 3384720,
+   "sha256": "VHyGoZuOmx6yrq87IcVxYO5Gf2X066HAZraH98i2p/8="
+  },
+  {
+   "group": "ocr",
+   "id": "bul",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/bul@1.0.0/4.0.0_best_int/bul.traineddata.gz",
+   "dest": "tesseract/lang/bul.traineddata.gz",
+   "size": 1411343,
+   "sha256": "o4/bqTZzFtrR1ZVCepdXVujDE2f8lKZTDQEoJ4M9uNc="
+  },
+  {
+   "group": "ocr",
+   "id": "cat",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/cat@1.0.0/4.0.0_best_int/cat.traineddata.gz",
+   "dest": "tesseract/lang/cat.traineddata.gz",
+   "size": 639438,
+   "sha256": "EAPqdJDYyIuTCO1d6tk2kQpmL8mkIizVNrkqFxeOQes="
+  },
+  {
+   "group": "ocr",
+   "id": "ceb",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ceb@1.0.0/4.0.0_best_int/ceb.traineddata.gz",
+   "dest": "tesseract/lang/ceb.traineddata.gz",
+   "size": 487818,
+   "sha256": "MxruuSGsxdLmsU8JnFm8HX/n+zNV80rAxzBgYxnFzKM="
+  },
+  {
+   "group": "ocr",
+   "id": "ces",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ces@1.0.0/4.0.0_best_int/ces.traineddata.gz",
+   "dest": "tesseract/lang/ces.traineddata.gz",
+   "size": 2225029,
+   "sha256": "HqM6i2+anBimquRKce2ga7/cIG/lPPH8gSH7dN75kWY="
+  },
+  {
+   "group": "ocr",
+   "id": "chi_sim",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/chi_sim@1.0.0/4.0.0_best_int/chi_sim.traineddata.gz",
+   "dest": "tesseract/lang/chi_sim.traineddata.gz",
+   "size": 1718768,
+   "sha256": "uKI/EMfeUAiR60WKitycxYq38kLwi30Un16a6krV23w="
+  },
+  {
+   "group": "ocr",
+   "id": "chi_tra",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/chi_tra@1.0.0/4.0.0_best_int/chi_tra.traineddata.gz",
+   "dest": "tesseract/lang/chi_tra.traineddata.gz",
+   "size": 1656239,
+   "sha256": "Ef4mENqwXYqIDQLxk85wID9MS74GG5h9VSmiwDiiJ0M="
+  },
+  {
+   "group": "ocr",
+   "id": "chr",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/chr@1.0.0/4.0.0_best_int/chr.traineddata.gz",
+   "dest": "tesseract/lang/chr.traineddata.gz",
+   "size": 288203,
+   "sha256": "vaq9gLiMFBOCtR5QRjgl1Qr+ArXNcnQSzypi6a8/w28="
+  },
+  {
+   "group": "ocr",
+   "id": "cos",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/cos@1.0.0/4.0.0_best_int/cos.traineddata.gz",
+   "dest": "tesseract/lang/cos.traineddata.gz",
+   "size": 1380581,
+   "sha256": "KafHJhRE1YUZ20j5u913paS1Q7VzAH+fJKzA7yL1o4w="
+  },
+  {
+   "group": "ocr",
+   "id": "cym",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/cym@1.0.0/4.0.0_best_int/cym.traineddata.gz",
+   "dest": "tesseract/lang/cym.traineddata.gz",
+   "size": 1363985,
+   "sha256": "mqHlqVPDJBt0+YlCUt5RY3xdG6GhHBz3cvbbfP8MqTU="
+  },
+  {
+   "group": "ocr",
+   "id": "dan",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/dan@1.0.0/4.0.0_best_int/dan.traineddata.gz",
+   "dest": "tesseract/lang/dan.traineddata.gz",
+   "size": 1845116,
+   "sha256": "avGgfCKJS3KOvHXw/QyFGeygAs+rbakD601i4k8WOrw="
+  },
+  {
+   "group": "ocr",
+   "id": "deu",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/deu@1.0.0/4.0.0_best_int/deu.traineddata.gz",
+   "dest": "tesseract/lang/deu.traineddata.gz",
+   "size": 1333102,
+   "sha256": "MGxCgNDL7Ub7/3J0hr1DuScwGBuugPVpQaCR82O98os="
+  },
+  {
+   "group": "ocr",
+   "id": "div",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/div@1.0.0/4.0.0_best_int/div.traineddata.gz",
+   "dest": "tesseract/lang/div.traineddata.gz",
+   "size": 888357,
+   "sha256": "w1VxR5ACWhvpD74a1QBfC30jQTTPtoOz/XOPAAw+yh4="
+  },
+  {
+   "group": "ocr",
+   "id": "dzo",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/dzo@1.0.0/4.0.0_best_int/dzo.traineddata.gz",
+   "dest": "tesseract/lang/dzo.traineddata.gz",
+   "size": 384320,
+   "sha256": "CfqelFaCFjSp/OQ14x/Zu5sQJEnRK1uTjIqxK4VfQVs="
+  },
+  {
+   "group": "ocr",
+   "id": "ell",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ell@1.0.0/4.0.0_best_int/ell.traineddata.gz",
+   "dest": "tesseract/lang/ell.traineddata.gz",
+   "size": 1324749,
+   "sha256": "6KKTq7OY7EeRdsFXWu8k4rrLBhHHE/P6mW+X8M2Zb7M="
+  },
+  {
+   "group": "ocr",
+   "id": "enm",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/enm@1.0.0/4.0.0_best_int/enm.traineddata.gz",
+   "dest": "tesseract/lang/enm.traineddata.gz",
+   "size": 1991361,
+   "sha256": "/kPKAyje1H/7MS8UoWWXKaeUfpGSZVcWcBN760ny8Fs="
+  },
+  {
+   "group": "ocr",
+   "id": "epo",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/epo@1.0.0/4.0.0_best_int/epo.traineddata.gz",
+   "dest": "tesseract/lang/epo.traineddata.gz",
+   "size": 2144471,
+   "sha256": "NOicT2Jsh/2n/hdpt0h3WzIYabLLyxeUSUKlA7OY8Vw="
+  },
+  {
+   "group": "ocr",
+   "id": "est",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/est@1.0.0/4.0.0_best_int/est.traineddata.gz",
+   "dest": "tesseract/lang/est.traineddata.gz",
+   "size": 3101722,
+   "sha256": "J6PdtOxANIw2J3RjKFIhyGON5KwSbn2oivNoN9Lbmko="
+  },
+  {
+   "group": "ocr",
+   "id": "eus",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eus@1.0.0/4.0.0_best_int/eus.traineddata.gz",
+   "dest": "tesseract/lang/eus.traineddata.gz",
+   "size": 2240649,
+   "sha256": "5aS6MmVCckYvOoeWWumBKpi3h/TUN91jkUuFscK/jqc="
+  },
+  {
+   "group": "ocr",
+   "id": "fao",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/fao@1.0.0/4.0.0_best_int/fao.traineddata.gz",
+   "dest": "tesseract/lang/fao.traineddata.gz",
+   "size": 1927747,
+   "sha256": "B0yakXUgQS7ACjRZOAXFX151urWxqOpRngyzYK4RB58="
+  },
+  {
+   "group": "ocr",
+   "id": "fas",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/fas@1.0.0/4.0.0_best_int/fas.traineddata.gz",
+   "dest": "tesseract/lang/fas.traineddata.gz",
+   "size": 424507,
+   "sha256": "tYRzYOJfZGxVRJ8f6T7uV9U+QGomXq0jdOcyC/C4ICU="
+  },
+  {
+   "group": "ocr",
+   "id": "fil",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/fil@1.0.0/4.0.0_best_int/fil.traineddata.gz",
+   "dest": "tesseract/lang/fil.traineddata.gz",
+   "size": 1506936,
+   "sha256": "c+KvDK2FRKUzWB9qA2yjEso8RbydUUUbGZea5DE9oAM="
+  },
+  {
+   "group": "ocr",
+   "id": "fin",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/fin@1.0.0/4.0.0_best_int/fin.traineddata.gz",
+   "dest": "tesseract/lang/fin.traineddata.gz",
+   "size": 3795323,
+   "sha256": "E4xZ9qC+9o/ZjYuvVlR39c21GYv8SmjlWO/TtqV6yt0="
+  },
+  {
+   "group": "ocr",
+   "id": "fra",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/fra@1.0.0/4.0.0_best_int/fra.traineddata.gz",
+   "dest": "tesseract/lang/fra.traineddata.gz",
+   "size": 707406,
+   "sha256": "1hETlnKzdSxwl+Zx5KHZIJ39N/KusIHvZIf7ozUeklU="
+  },
+  {
+   "group": "ocr",
+   "id": "frk",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/frk@1.0.0/4.0.0_best_int/frk.traineddata.gz",
+   "dest": "tesseract/lang/frk.traineddata.gz",
+   "size": 3362304,
+   "sha256": "Ihhvnq5VzcE4RupNWG8k+f5kdlxUAMQcLEblWou3Nb4="
+  },
+  {
+   "group": "ocr",
+   "id": "frm",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/frm@1.0.0/4.0.0_best_int/frm.traineddata.gz",
+   "dest": "tesseract/lang/frm.traineddata.gz",
+   "size": 1000934,
+   "sha256": "ju3CrnS2sa9l+OMrQwCobmn8jFy2AesjSMeWAZmLP80="
+  },
+  {
+   "group": "ocr",
+   "id": "fry",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/fry@1.0.0/4.0.0_best_int/fry.traineddata.gz",
+   "dest": "tesseract/lang/fry.traineddata.gz",
+   "size": 1258612,
+   "sha256": "b3eA+0ERmUUe2V6KDkv3fIeUAuVfP/isZgfXJBzCKgE="
+  },
+  {
+   "group": "ocr",
+   "id": "gla",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/gla@1.0.0/4.0.0_best_int/gla.traineddata.gz",
+   "dest": "tesseract/lang/gla.traineddata.gz",
+   "size": 1741804,
+   "sha256": "OCCYOkhMfwec/ltkVNX0rsRY1RnZIEaaJH9V6M0KYkU="
+  },
+  {
+   "group": "ocr",
+   "id": "gle",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/gle@1.0.0/4.0.0_best_int/gle.traineddata.gz",
+   "dest": "tesseract/lang/gle.traineddata.gz",
+   "size": 678843,
+   "sha256": "iaHsoRr/DmIoC9qmwDROsd52W2cFiny6zpW/W4tLe+Q="
+  },
+  {
+   "group": "ocr",
+   "id": "glg",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/glg@1.0.0/4.0.0_best_int/glg.traineddata.gz",
+   "dest": "tesseract/lang/glg.traineddata.gz",
+   "size": 1743024,
+   "sha256": "lQ/nfdkhjSv2Qu60I6t4/Cs8fatHxUysbMri0fgYF/g="
+  },
+  {
+   "group": "ocr",
+   "id": "grc",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/grc@1.0.0/4.0.0_best_int/grc.traineddata.gz",
+   "dest": "tesseract/lang/grc.traineddata.gz",
+   "size": 1091626,
+   "sha256": "WQCyvxJtodmPPVqr7qhx8+c4YyPuYpK+BpvH7StqFc8="
+  },
+  {
+   "group": "ocr",
+   "id": "guj",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/guj@1.0.0/4.0.0_best_int/guj.traineddata.gz",
+   "dest": "tesseract/lang/guj.traineddata.gz",
+   "size": 1219824,
+   "sha256": "8jvsPwL+yjcfs3/hcz/KlIga83bcBu3mFoylQGjyDvw="
+  },
+  {
+   "group": "ocr",
+   "id": "hat",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/hat@1.0.0/4.0.0_best_int/hat.traineddata.gz",
+   "dest": "tesseract/lang/hat.traineddata.gz",
+   "size": 1515839,
+   "sha256": "6OMblLVGyEBznWnpBmYzzTNsk5rV/9r4GsrF5A/2ouI="
+  },
+  {
+   "group": "ocr",
+   "id": "heb",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/heb@1.0.0/4.0.0_best_int/heb.traineddata.gz",
+   "dest": "tesseract/lang/heb.traineddata.gz",
+   "size": 580576,
+   "sha256": "nHC1JCANrnf7JeNWdWbu5gDMvK6a64lyKZDMrg6E6AU="
+  },
+  {
+   "group": "ocr",
+   "id": "hin",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/hin@1.0.0/4.0.0_best_int/hin.traineddata.gz",
+   "dest": "tesseract/lang/hin.traineddata.gz",
+   "size": 1389692,
+   "sha256": "87ag0yDfONiGF4zdcnuQ2/nfPbBTrbMr2c9z8EY82gc="
+  },
+  {
+   "group": "ocr",
+   "id": "hrv",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/hrv@1.0.0/4.0.0_best_int/hrv.traineddata.gz",
+   "dest": "tesseract/lang/hrv.traineddata.gz",
+   "size": 2290948,
+   "sha256": "MlbNUhZcuC9fE2Jk2vaO5UMg7mj61qSp3f0bwYYfgGo="
+  },
+  {
+   "group": "ocr",
+   "id": "hun",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/hun@1.0.0/4.0.0_best_int/hun.traineddata.gz",
+   "dest": "tesseract/lang/hun.traineddata.gz",
+   "size": 2854466,
+   "sha256": "mf6xrGGN3TmULWRvHfeS5b1FBN9F4e9o5H31HbR2ou0="
+  },
+  {
+   "group": "ocr",
+   "id": "hye",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/hye@1.0.0/4.0.0_best_int/hye.traineddata.gz",
+   "dest": "tesseract/lang/hye.traineddata.gz",
+   "size": 1620716,
+   "sha256": "/3kabIVzY1Q1Ckh7QPpYM3Ny4DKRq/l4Y5Fq6jXWA+g="
+  },
+  {
+   "group": "ocr",
+   "id": "iku",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/iku@1.0.0/4.0.0_best_int/iku.traineddata.gz",
+   "dest": "tesseract/lang/iku.traineddata.gz",
+   "size": 1463630,
+   "sha256": "RsUHbhG3WdvaJvVhcWUxZ1yxK7EqAYJVGCnbh4CdgIE="
+  },
+  {
+   "group": "ocr",
+   "id": "ind",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ind@1.0.0/4.0.0_best_int/ind.traineddata.gz",
+   "dest": "tesseract/lang/ind.traineddata.gz",
+   "size": 1194182,
+   "sha256": "qIltL1hKW6rnPWWLhrdlrMexW3ugXgFPYrGiojtpmpE="
+  },
+  {
+   "group": "ocr",
+   "id": "isl",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/isl@1.0.0/4.0.0_best_int/isl.traineddata.gz",
+   "dest": "tesseract/lang/isl.traineddata.gz",
+   "size": 1696807,
+   "sha256": "ACoLNm8OlsBqZYlgM7CquzE8bMTG2cnMoJad7hH/H1Y="
+  },
+  {
+   "group": "ocr",
+   "id": "ita",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ita@1.0.0/4.0.0_best_int/ita.traineddata.gz",
+   "dest": "tesseract/lang/ita.traineddata.gz",
+   "size": 1660998,
+   "sha256": "9wL8+tKXzgKO3jYm0UZ7Z5OfI/8jWV+brdVGgc8lpNM="
+  },
+  {
+   "group": "ocr",
+   "id": "ita_old",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ita_old@1.0.0/4.0.0_best_int/ita_old.traineddata.gz",
+   "dest": "tesseract/lang/ita_old.traineddata.gz",
+   "size": 1784533,
+   "sha256": "t0FlZ9aA0XQRKPNJSuOCP7xg77GrE5t0lM2s/+l6YmQ="
+  },
+  {
+   "group": "ocr",
+   "id": "jav",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/jav@1.0.0/4.0.0_best_int/jav.traineddata.gz",
+   "dest": "tesseract/lang/jav.traineddata.gz",
+   "size": 1645119,
+   "sha256": "Kk+VndArwgE/lYKXwciXsln4w7EEZZJl1FfISbJoorw="
+  },
+  {
+   "group": "ocr",
+   "id": "jpn",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn@1.0.0/4.0.0_best_int/jpn.traineddata.gz",
+   "dest": "tesseract/lang/jpn.traineddata.gz",
+   "size": 2030256,
+   "sha256": "K2Pr+/FITeSgjOU7Ke+YocF2WKk8vTistmXX0xbQvog="
+  },
+  {
+   "group": "ocr",
+   "id": "kan",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/kan@1.0.0/4.0.0_best_int/kan.traineddata.gz",
+   "dest": "tesseract/lang/kan.traineddata.gz",
+   "size": 1914250,
+   "sha256": "POL4c/OoNx6CqFwgT8+uFjXgG1eWvibfBhDmkWy1TPA="
+  },
+  {
+   "group": "ocr",
+   "id": "kat",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/kat@1.0.0/4.0.0_best_int/kat.traineddata.gz",
+   "dest": "tesseract/lang/kat.traineddata.gz",
+   "size": 1088063,
+   "sha256": "dFBeI4sgj8MEcWVLn2lL2gjlIc3HyKXghG0TQO1YWJk="
+  },
+  {
+   "group": "ocr",
+   "id": "kat_old",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/kat_old@1.0.0/4.0.0_best_int/kat_old.traineddata.gz",
+   "dest": "tesseract/lang/kat_old.traineddata.gz",
+   "size": 372117,
+   "sha256": "W9oNADb+14GwJSokteu9E36TQ+FnEwbDlGp2LqobJIk="
+  },
+  {
+   "group": "ocr",
+   "id": "kaz",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/kaz@1.0.0/4.0.0_best_int/kaz.traineddata.gz",
+   "dest": "tesseract/lang/kaz.traineddata.gz",
+   "size": 2137822,
+   "sha256": "PJNwjCQHIhlNRzkxwJfgnwJRD+i3WT+gwzzrkO6HCVo="
+  },
+  {
+   "group": "ocr",
+   "id": "khm",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/khm@1.0.0/4.0.0_best_int/khm.traineddata.gz",
+   "dest": "tesseract/lang/khm.traineddata.gz",
+   "size": 1064461,
+   "sha256": "86q2MBslcO581s0FEJThxPB1oKfu60/xEefmepvAEsk="
+  },
+  {
+   "group": "ocr",
+   "id": "kir",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/kir@1.0.0/4.0.0_best_int/kir.traineddata.gz",
+   "dest": "tesseract/lang/kir.traineddata.gz",
+   "size": 4448704,
+   "sha256": "MclXmEF0S8U9z1k5KmPrd+PqZI9n71MQZyDDnSMoElY="
+  },
+  {
+   "group": "ocr",
+   "id": "kmr",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/kmr@1.0.0/4.0.0_best_int/kmr.traineddata.gz",
+   "dest": "tesseract/lang/kmr.traineddata.gz",
+   "size": 1910803,
+   "sha256": "aBHyeBA86u3E2GDh2190u9x/8NVZX+czGpvZtKCSO4w="
+  },
+  {
+   "group": "ocr",
+   "id": "kor",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/kor@1.0.0/4.0.0_best_int/kor.traineddata.gz",
+   "dest": "tesseract/lang/kor.traineddata.gz",
+   "size": 1572336,
+   "sha256": "eMISdqsUybtzTYO+EFXZ/lRppOfpd8Ua04W+VzfmESY="
+  },
+  {
+   "group": "ocr",
+   "id": "lao",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/lao@1.0.0/4.0.0_best_int/lao.traineddata.gz",
+   "dest": "tesseract/lang/lao.traineddata.gz",
+   "size": 3699720,
+   "sha256": "ZgMG1KQpQUJiVscjp9bTtl+B5sQo5fg9XyUYCkhtABE="
+  },
+  {
+   "group": "ocr",
+   "id": "lat",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/lat@1.0.0/4.0.0_best_int/lat.traineddata.gz",
+   "dest": "tesseract/lang/lat.traineddata.gz",
+   "size": 1739234,
+   "sha256": "IhAcKPj5s+CwilJqPniVuzGdHodmhKFQkBwuhYAGDjE="
+  },
+  {
+   "group": "ocr",
+   "id": "lav",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/lav@1.0.0/4.0.0_best_int/lav.traineddata.gz",
+   "dest": "tesseract/lang/lav.traineddata.gz",
+   "size": 1318441,
+   "sha256": "CLwtX9nGahiT8sThMeNBAyH0B55tQYEImHBr5JrgKpw="
+  },
+  {
+   "group": "ocr",
+   "id": "lit",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/lit@1.0.0/4.0.0_best_int/lit.traineddata.gz",
+   "dest": "tesseract/lang/lit.traineddata.gz",
+   "size": 1901451,
+   "sha256": "uN2fE+5lcM15G24HQXaCPwD88sgQLA03tmXncjkzzZE="
+  },
+  {
+   "group": "ocr",
+   "id": "ltz",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ltz@1.0.0/4.0.0_best_int/ltz.traineddata.gz",
+   "dest": "tesseract/lang/ltz.traineddata.gz",
+   "size": 1816965,
+   "sha256": "KzPMVAog1azmxztqCBoiAzPw3DsLkD0w9qpl35OrARQ="
+  },
+  {
+   "group": "ocr",
+   "id": "mal",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/mal@1.0.0/4.0.0_best_int/mal.traineddata.gz",
+   "dest": "tesseract/lang/mal.traineddata.gz",
+   "size": 2794667,
+   "sha256": "pKWyRHSInbvplDuzy3skgZwc1ZTy83E0C7qDww/YG/A="
+  },
+  {
+   "group": "ocr",
+   "id": "mar",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/mar@1.0.0/4.0.0_best_int/mar.traineddata.gz",
+   "dest": "tesseract/lang/mar.traineddata.gz",
+   "size": 1966154,
+   "sha256": "5MINZJq2RuHUbaNfRdNX7qJbfyivSwp68+IFq69r54g="
+  },
+  {
+   "group": "ocr",
+   "id": "mkd",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/mkd@1.0.0/4.0.0_best_int/mkd.traineddata.gz",
+   "dest": "tesseract/lang/mkd.traineddata.gz",
+   "size": 719182,
+   "sha256": "BDyglocaS1i7GzvKNMZ5MYfgYKEvPROEq05tjXfouAI="
+  },
+  {
+   "group": "ocr",
+   "id": "mlt",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/mlt@1.0.0/4.0.0_best_int/mlt.traineddata.gz",
+   "dest": "tesseract/lang/mlt.traineddata.gz",
+   "size": 1164274,
+   "sha256": "dWuMGWK41o3Vo4aLYQb0kATU9muHfJwBjIipodn/B6w="
+  },
+  {
+   "group": "ocr",
+   "id": "mon",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/mon@1.0.0/4.0.0_best_int/mon.traineddata.gz",
+   "dest": "tesseract/lang/mon.traineddata.gz",
+   "size": 1318327,
+   "sha256": "dav0YgIgxqn4S7wl5Ujxw0CM4sOr1ZBN/BzAD51c47I="
+  },
+  {
+   "group": "ocr",
+   "id": "mri",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/mri@1.0.0/4.0.0_best_int/mri.traineddata.gz",
+   "dest": "tesseract/lang/mri.traineddata.gz",
+   "size": 545094,
+   "sha256": "4x1bCBAYL2GB8A6e1RIfhY4PHED5csWbDGtvu9Gymgg="
+  },
+  {
+   "group": "ocr",
+   "id": "msa",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/msa@1.0.0/4.0.0_best_int/msa.traineddata.gz",
+   "dest": "tesseract/lang/msa.traineddata.gz",
+   "size": 1177136,
+   "sha256": "Na5JC5lGLQTPTip5hdmPC6XhDKYq2xOu2gcMbxeD8Jc="
+  },
+  {
+   "group": "ocr",
+   "id": "mya",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/mya@1.0.0/4.0.0_best_int/mya.traineddata.gz",
+   "dest": "tesseract/lang/mya.traineddata.gz",
+   "size": 2691297,
+   "sha256": "pqwyn7xhqQLAW7EOx6hj6Zg+PaZdxVj+HbkJthr2fOQ="
+  },
+  {
+   "group": "ocr",
+   "id": "nep",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/nep@1.0.0/4.0.0_best_int/nep.traineddata.gz",
+   "dest": "tesseract/lang/nep.traineddata.gz",
+   "size": 1594252,
+   "sha256": "zaF/X3wYqBFnvkTOT1RdCyRPiwCRLVX2VorAjQ4POw4="
+  },
+  {
+   "group": "ocr",
+   "id": "nld",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/nld@1.0.0/4.0.0_best_int/nld.traineddata.gz",
+   "dest": "tesseract/lang/nld.traineddata.gz",
+   "size": 3005696,
+   "sha256": "otkEtt3E/rDTHs/Nc2GlVBAueqLieMVPT8Ap4NCBVXE="
+  },
+  {
+   "group": "ocr",
+   "id": "nor",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/nor@1.0.0/4.0.0_best_int/nor.traineddata.gz",
+   "dest": "tesseract/lang/nor.traineddata.gz",
+   "size": 2490241,
+   "sha256": "bF2RpbaE2jh7/PFrOLro2UdxgS3J73BrQTxyjKHTfJM="
+  },
+  {
+   "group": "ocr",
+   "id": "oci",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/oci@1.0.0/4.0.0_best_int/oci.traineddata.gz",
+   "dest": "tesseract/lang/oci.traineddata.gz",
+   "size": 3192816,
+   "sha256": "EiH4SBc9RiZxGioWF5zkJ+BkiHlQAejd5qLBHkC0bso="
+  },
+  {
+   "group": "ocr",
+   "id": "ori",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ori@1.0.0/4.0.0_best_int/ori.traineddata.gz",
+   "dest": "tesseract/lang/ori.traineddata.gz",
+   "size": 1058704,
+   "sha256": "tC9g4EYNr4FJUu0bI5cj+aTExpSimrAW13KgLGjvXdw="
+  },
+  {
+   "group": "ocr",
+   "id": "osd",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/osd@1.0.0/4.0.0/osd.traineddata.gz",
+   "dest": "tesseract/lang/osd.traineddata.gz",
+   "size": 4320198,
+   "sha256": "0cnmqtTyMWfQu4ijXklllndLU2z4XBkNOg+lyrSLvf0="
+  },
+  {
+   "group": "ocr",
+   "id": "pan",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/pan@1.0.0/4.0.0_best_int/pan.traineddata.gz",
+   "dest": "tesseract/lang/pan.traineddata.gz",
+   "size": 1396216,
+   "sha256": "EGJK4EDrlnMW/LGhhDQheGpIVCsi7y/dUK/ADeWNJ7U="
+  },
+  {
+   "group": "ocr",
+   "id": "pol",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/pol@1.0.0/4.0.0_best_int/pol.traineddata.gz",
+   "dest": "tesseract/lang/pol.traineddata.gz",
+   "size": 2642356,
+   "sha256": "og/exP+Z2PjoTHCNo+QqTpNcJoYwVaDtiK71xmpZuRs="
+  },
+  {
+   "group": "ocr",
+   "id": "por",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/por@1.0.0/4.0.0_best_int/por.traineddata.gz",
+   "dest": "tesseract/lang/por.traineddata.gz",
+   "size": 1392239,
+   "sha256": "2s68E4bdqvg4n4EJQjbMoNaQiXzeaT1Iy9qogchuK0w="
+  },
+  {
+   "group": "ocr",
+   "id": "pus",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/pus@1.0.0/4.0.0_best_int/pus.traineddata.gz",
+   "dest": "tesseract/lang/pus.traineddata.gz",
+   "size": 1420364,
+   "sha256": "aJs2nBCRB8TfHNEzRGud4LELeXBqBw1MNdyIWlJ2QQU="
+  },
+  {
+   "group": "ocr",
+   "id": "que",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/que@1.0.0/4.0.0_best_int/que.traineddata.gz",
+   "dest": "tesseract/lang/que.traineddata.gz",
+   "size": 2581676,
+   "sha256": "uydf2mOwAbLyPiVefRJK8x808UWl5VdzvzSZI8yCrgI="
+  },
+  {
+   "group": "ocr",
+   "id": "ron",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ron@1.0.0/4.0.0_best_int/ron.traineddata.gz",
+   "dest": "tesseract/lang/ron.traineddata.gz",
+   "size": 1692160,
+   "sha256": "PC9VC2Np9DJUrfY3z+EIjHtvr/PQOCVVIZMVESokWCo="
+  },
+  {
+   "group": "ocr",
+   "id": "rus",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/rus@1.0.0/4.0.0_best_int/rus.traineddata.gz",
+   "dest": "tesseract/lang/rus.traineddata.gz",
+   "size": 2679598,
+   "sha256": "9R9e3JkiSf+bcKInsi8kLfpHsrG7x64Op0kIZAwQH2o="
+  },
+  {
+   "group": "ocr",
+   "id": "san",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/san@1.0.0/4.0.0_best_int/san.traineddata.gz",
+   "dest": "tesseract/lang/san.traineddata.gz",
+   "size": 5707023,
+   "sha256": "8e1+Yi8BXJyrpcKEOgbe7pNDlV59V6ONlqp5tD4VSRY="
+  },
+  {
+   "group": "ocr",
+   "id": "sin",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/sin@1.0.0/4.0.0_best_int/sin.traineddata.gz",
+   "dest": "tesseract/lang/sin.traineddata.gz",
+   "size": 1138317,
+   "sha256": "AtNLH2Vl0mmR+iVgXAu93T452e7+Rx/OS4on/pNj7JQ="
+  },
+  {
+   "group": "ocr",
+   "id": "slk",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/slk@1.0.0/4.0.0_best_int/slk.traineddata.gz",
+   "dest": "tesseract/lang/slk.traineddata.gz",
+   "size": 2377899,
+   "sha256": "g5NQUJwG5JhEjjXOn68T4ksoFQstXMObkAp1HFAJEn8="
+  },
+  {
+   "group": "ocr",
+   "id": "slv",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/slv@1.0.0/4.0.0_best_int/slv.traineddata.gz",
+   "dest": "tesseract/lang/slv.traineddata.gz",
+   "size": 1346857,
+   "sha256": "I1UICMWuBFosbKvLigOlIjn/6vRVcdESATXdxjLQIfE="
+  },
+  {
+   "group": "ocr",
+   "id": "snd",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/snd@1.0.0/4.0.0_best_int/snd.traineddata.gz",
+   "dest": "tesseract/lang/snd.traineddata.gz",
+   "size": 1401126,
+   "sha256": "ejfiWpffq3ltI9nAVtNeupTWQvYFsSzRDaKADqjVvP0="
+  },
+  {
+   "group": "ocr",
+   "id": "spa",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa@1.0.0/4.0.0_best_int/spa.traineddata.gz",
+   "dest": "tesseract/lang/spa.traineddata.gz",
+   "size": 2100190,
+   "sha256": "QL5S+XtdTrdGAHPcH5TNVGsnFQMzwL+FTtfnEy22vOs="
+  },
+  {
+   "group": "ocr",
+   "id": "spa_old",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa_old@1.0.0/4.0.0_best_int/spa_old.traineddata.gz",
+   "dest": "tesseract/lang/spa_old.traineddata.gz",
+   "size": 1651913,
+   "sha256": "nk0SGWe1MqAp5lv2KP/VeETM3A4Ju/zv2c69C0QJ6dQ="
+  },
+  {
+   "group": "ocr",
+   "id": "sqi",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/sqi@1.0.0/4.0.0_best_int/sqi.traineddata.gz",
+   "dest": "tesseract/lang/sqi.traineddata.gz",
+   "size": 962962,
+   "sha256": "qEAjxk4cCRD4/dwl0T8tvhFXzi9HirtIrcgBPemxCPE="
+  },
+  {
+   "group": "ocr",
+   "id": "srp",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/srp@1.0.0/4.0.0_best_int/srp.traineddata.gz",
+   "dest": "tesseract/lang/srp.traineddata.gz",
+   "size": 1537929,
+   "sha256": "SoZOukbeSnwmT8PDS2PbaIkhjrUe78XTjF6qxUjVjJY="
+  },
+  {
+   "group": "ocr",
+   "id": "srp_latn",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/srp_latn@1.0.0/4.0.0_best_int/srp_latn.traineddata.gz",
+   "dest": "tesseract/lang/srp_latn.traineddata.gz",
+   "size": 1774421,
+   "sha256": "2yg7u7SAKi+cJxvwDBXuxxyKjPBFKX9bFyqN/NP77dk="
+  },
+  {
+   "group": "ocr",
+   "id": "sun",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/sun@1.0.0/4.0.0_best_int/sun.traineddata.gz",
+   "dest": "tesseract/lang/sun.traineddata.gz",
+   "size": 762181,
+   "sha256": "BAOLaEdb8D4qmMM5SFtNWrYuCJZ7FdKBq1p4ezHjozA="
+  },
+  {
+   "group": "ocr",
+   "id": "swa",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/swa@1.0.0/4.0.0_best_int/swa.traineddata.gz",
+   "dest": "tesseract/lang/swa.traineddata.gz",
+   "size": 1094930,
+   "sha256": "dMe9UfFzo/F0+8iq+HOIGao2AAVmhXkpumZ5rVos9x8="
+  },
+  {
+   "group": "ocr",
+   "id": "swe",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/swe@1.0.0/4.0.0_best_int/swe.traineddata.gz",
+   "dest": "tesseract/lang/swe.traineddata.gz",
+   "size": 2503095,
+   "sha256": "tg2f6n5XDRHW/fJsjQ7x1jtJIiMTdzzmZ3ftCPog3Fo="
+  },
+  {
+   "group": "ocr",
+   "id": "syr",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/syr@1.0.0/4.0.0_best_int/syr.traineddata.gz",
+   "dest": "tesseract/lang/syr.traineddata.gz",
+   "size": 1607141,
+   "sha256": "LnOd6wUiJGeFNJ+Ozwv+C40rj3Q8HGfUtjGxL8gXnrQ="
+  },
+  {
+   "group": "ocr",
+   "id": "tam",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/tam@1.0.0/4.0.0_best_int/tam.traineddata.gz",
+   "dest": "tesseract/lang/tam.traineddata.gz",
+   "size": 1446167,
+   "sha256": "LEslXt6Hkxy1bCClsrjizaSRPjT7PklX+bngTqBp/yE="
+  },
+  {
+   "group": "ocr",
+   "id": "tat",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/tat@1.0.0/4.0.0_best_int/tat.traineddata.gz",
+   "dest": "tesseract/lang/tat.traineddata.gz",
+   "size": 900603,
+   "sha256": "AoqcfvyTK4M6eEbkczLGLI7xpbt7aFouzfsDsKfeu4E="
+  },
+  {
+   "group": "ocr",
+   "id": "tel",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/tel@1.0.0/4.0.0_best_int/tel.traineddata.gz",
+   "dest": "tesseract/lang/tel.traineddata.gz",
+   "size": 1735518,
+   "sha256": "i0eIld/B9da67m+ObPhKhzeT3YlIEkMVQ3/y3DjUn+Q="
+  },
+  {
+   "group": "ocr",
+   "id": "tgk",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/tgk@1.0.0/4.0.0_best_int/tgk.traineddata.gz",
+   "dest": "tesseract/lang/tgk.traineddata.gz",
+   "size": 1164174,
+   "sha256": "Zg+EdsVjXJP4OVX3vc58LEW8aFRjqcE5spLH9YU94Ok="
+  },
+  {
+   "group": "ocr",
+   "id": "tha",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/tha@1.0.0/4.0.0_best_int/tha.traineddata.gz",
+   "dest": "tesseract/lang/tha.traineddata.gz",
+   "size": 896631,
+   "sha256": "RVClUFGE0bec8QQW1bGeZDAB2VQR1ecXlU3Sb+7zrnQ="
+  },
+  {
+   "group": "ocr",
+   "id": "tir",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/tir@1.0.0/4.0.0_best_int/tir.traineddata.gz",
+   "dest": "tesseract/lang/tir.traineddata.gz",
+   "size": 295477,
+   "sha256": "ZH8dHk90JiolPM52uoNbs76ddLgmjJgjzHlIMrXsjBo="
+  },
+  {
+   "group": "ocr",
+   "id": "ton",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ton@1.0.0/4.0.0_best_int/ton.traineddata.gz",
+   "dest": "tesseract/lang/ton.traineddata.gz",
+   "size": 586622,
+   "sha256": "uBKjJ8zNe/YOyeEN2644wMRk/1k/dSnQCRqPF1F2K9s="
+  },
+  {
+   "group": "ocr",
+   "id": "tur",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/tur@1.0.0/4.0.0_best_int/tur.traineddata.gz",
+   "dest": "tesseract/lang/tur.traineddata.gz",
+   "size": 2141291,
+   "sha256": "OEug3CgEBFG3gY19YOCojfDTAD+loB1xOkaHebw9jAQ="
+  },
+  {
+   "group": "ocr",
+   "id": "uig",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/uig@1.0.0/4.0.0_best_int/uig.traineddata.gz",
+   "dest": "tesseract/lang/uig.traineddata.gz",
+   "size": 1850426,
+   "sha256": "O+M6ZXdfPb/XLA/rC2aj8hmLsUN4U3q3cPWD6x+futc="
+  },
+  {
+   "group": "ocr",
+   "id": "ukr",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/ukr@1.0.0/4.0.0_best_int/ukr.traineddata.gz",
+   "dest": "tesseract/lang/ukr.traineddata.gz",
+   "size": 2114206,
+   "sha256": "6ieJoK2Z/4S/0lKnQQoehmGnvFrKpBVz0jtUtxRGqkw="
+  },
+  {
+   "group": "ocr",
+   "id": "urd",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/urd@1.0.0/4.0.0_best_int/urd.traineddata.gz",
+   "dest": "tesseract/lang/urd.traineddata.gz",
+   "size": 1023740,
+   "sha256": "nhhgRAM5VDyTX8p87izlrHQrHRJJxLpZgjhc4Z0jCW8="
+  },
+  {
+   "group": "ocr",
+   "id": "uzb",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/uzb@1.0.0/4.0.0_best_int/uzb.traineddata.gz",
+   "dest": "tesseract/lang/uzb.traineddata.gz",
+   "size": 3116151,
+   "sha256": "Ftf0oK+HIiJ+pEfJmiFZ8aGGrxN8OS/4yutp8tTO7iA="
+  },
+  {
+   "group": "ocr",
+   "id": "uzb_cyrl",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/uzb_cyrl@1.0.0/4.0.0_best_int/uzb_cyrl.traineddata.gz",
+   "dest": "tesseract/lang/uzb_cyrl.traineddata.gz",
+   "size": 832890,
+   "sha256": "gA0ixZtSW3FQFeG/OrpJ6YoNYwkwXiRUkPZ2mGhfiEI="
+  },
+  {
+   "group": "ocr",
+   "id": "vie",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/vie@1.0.0/4.0.0_best_int/vie.traineddata.gz",
+   "dest": "tesseract/lang/vie.traineddata.gz",
+   "size": 1423003,
+   "sha256": "IoT2EPJiobGeyN+fGWuf9s443bSmYynpmJQd9LiWHI0="
+  },
+  {
+   "group": "ocr",
+   "id": "yid",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/yid@1.0.0/4.0.0_best_int/yid.traineddata.gz",
+   "dest": "tesseract/lang/yid.traineddata.gz",
+   "size": 445286,
+   "sha256": "kLPGA+U3J6mWoRu2yfkoHPiT7ZJ1zu1OCyfLvHxTDeg="
+  },
+  {
+   "group": "ocr",
+   "id": "yor",
+   "url": "https://cdn.jsdelivr.net/npm/@tesseract.js-data/yor@1.0.0/4.0.0_best_int/yor.traineddata.gz",
+   "dest": "tesseract/lang/yor.traineddata.gz",
+   "size": 591178,
+   "sha256": "/eZ08/lZLxkurlSMvvCVgFl4DagmWFJLvcYsHtiSr1g="
+  },
+  {
+   "group": "font",
+   "id": "arimo-400",
+   "role": "latin-sans",
+   "family": "arimo",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/arimo@0.4.3/400Regular/Arimo_400Regular.ttf",
+   "dest": "fonts/Arimo-Regular.ttf",
+   "size": 318320,
+   "sha256": "iMyJmFXTD5x3m3PDMZ0OB3sJj5Jxh6r84RygKa3XB6Y="
+  },
+  {
+   "group": "font",
+   "id": "arimo-700",
+   "role": "latin-sans",
+   "family": "arimo",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/arimo@0.4.3/700Bold/Arimo_700Bold.ttf",
+   "dest": "fonts/Arimo-Bold.ttf",
+   "size": 318844,
+   "sha256": "7Jasn92Udm9m9hQME3W/ARV3VY+I1D92s7WTB9KmvKM="
+  },
+  {
+   "group": "font",
+   "id": "arimo-400i",
+   "role": "latin-sans",
+   "family": "arimo",
+   "weight": 400,
+   "style": "italic",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/arimo@0.4.3/400Regular_Italic/Arimo_400Regular_Italic.ttf",
+   "dest": "fonts/Arimo-Italic.ttf",
+   "size": 340984,
+   "sha256": "a9LGpvqH9FZs8KksWDSIRZesvXvpcZ5VCDeGWsQWekI="
+  },
+  {
+   "group": "font",
+   "id": "arimo-700i",
+   "role": "latin-sans",
+   "family": "arimo",
+   "weight": 700,
+   "style": "italic",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/arimo@0.4.3/700Bold_Italic/Arimo_700Bold_Italic.ttf",
+   "dest": "fonts/Arimo-BoldItalic.ttf",
+   "size": 342368,
+   "sha256": "tCsZwQv11SbwAGgwOmQygsPfVaecb6LuqAtKB4pKcFo="
+  },
+  {
+   "group": "license",
+   "id": "arimo-license",
+   "family": "arimo",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/arimo@0.4.3/LICENSE_FONT",
+   "dest": "fonts/licenses/arimo.txt",
+   "size": 4384,
+   "sha256": "EczlNs0vOGTXZwA69dzXOeLhWBjPInm2F17erdOWCZI="
+  },
+  {
+   "group": "font",
+   "id": "tinos-400",
+   "role": "latin-serif",
+   "family": "tinos",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/tinos@0.4.2/400Regular/Tinos_400Regular.ttf",
+   "dest": "fonts/Tinos-Regular.ttf",
+   "size": 508752,
+   "sha256": "kk7yaec9qUwYA/9oh39dmY3RZgXF/62C7hgQNPih//4="
+  },
+  {
+   "group": "font",
+   "id": "tinos-700",
+   "role": "latin-serif",
+   "family": "tinos",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/tinos@0.4.2/700Bold/Tinos_700Bold.ttf",
+   "dest": "fonts/Tinos-Bold.ttf",
+   "size": 583484,
+   "sha256": "V2oZtdwCbK/mro/eTISViNrmR1z12RLOvfKCc4jEOtk="
+  },
+  {
+   "group": "font",
+   "id": "tinos-400i",
+   "role": "latin-serif",
+   "family": "tinos",
+   "weight": 400,
+   "style": "italic",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/tinos@0.4.2/400Regular_Italic/Tinos_400Regular_Italic.ttf",
+   "dest": "fonts/Tinos-Italic.ttf",
+   "size": 549824,
+   "sha256": "SlLeW89w43vXGUn4qFMCt1eVoZQ67f+77k8tt3ROHIE="
+  },
+  {
+   "group": "font",
+   "id": "tinos-700i",
+   "role": "latin-serif",
+   "family": "tinos",
+   "weight": 700,
+   "style": "italic",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/tinos@0.4.2/700Bold_Italic/Tinos_700Bold_Italic.ttf",
+   "dest": "fonts/Tinos-BoldItalic.ttf",
+   "size": 563688,
+   "sha256": "EMkO94ltdYkjwGoUhdeCTNtFdGbaC/fUL4HFIokxKBs="
+  },
+  {
+   "group": "license",
+   "id": "tinos-license",
+   "family": "tinos",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/tinos@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/tinos.txt",
+   "size": 4383,
+   "sha256": "yzOC1GQ+iwLBLjIsIgo8dqUCDWZ+T9Tnx150TMpsqms="
+  },
+  {
+   "group": "font",
+   "id": "cousine-400",
+   "role": "latin-mono",
+   "family": "cousine",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/cousine@0.4.3/400Regular/Cousine_400Regular.ttf",
+   "dest": "fonts/Cousine-Regular.ttf",
+   "size": 289556,
+   "sha256": "yiJk1nUNbEffcDvkSGNho3q5Q9Qt5uor95S3x692d5k="
+  },
+  {
+   "group": "font",
+   "id": "cousine-700",
+   "role": "latin-mono",
+   "family": "cousine",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/cousine@0.4.3/700Bold/Cousine_700Bold.ttf",
+   "dest": "fonts/Cousine-Bold.ttf",
+   "size": 290500,
+   "sha256": "8DxGxLxcCjr0ofT75ePhaVRYHM7QXOogs7/+EnQNmdM="
+  },
+  {
+   "group": "font",
+   "id": "cousine-400i",
+   "role": "latin-mono",
+   "family": "cousine",
+   "weight": 400,
+   "style": "italic",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/cousine@0.4.3/400Regular_Italic/Cousine_400Regular_Italic.ttf",
+   "dest": "fonts/Cousine-Italic.ttf",
+   "size": 298680,
+   "sha256": "8WJrcofbNq+Lov+IhAyC8SH0y9qJcf4/cX+XXp/Xgqg="
+  },
+  {
+   "group": "font",
+   "id": "cousine-700i",
+   "role": "latin-mono",
+   "family": "cousine",
+   "weight": 700,
+   "style": "italic",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/cousine@0.4.3/700Bold_Italic/Cousine_700Bold_Italic.ttf",
+   "dest": "fonts/Cousine-BoldItalic.ttf",
+   "size": 300160,
+   "sha256": "rLeY82Kc2gBB+9YjQjfPVJobkyeS8qcbCYbrPhOC7Tc="
+  },
+  {
+   "group": "license",
+   "id": "cousine-license",
+   "family": "cousine",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/cousine@0.4.3/LICENSE_FONT",
+   "dest": "fonts/licenses/cousine.txt",
+   "size": 4387,
+   "sha256": "uBxNTcCp9yyRVeeBhzFuAW4gEqgQJGiAQXPcYUaLkG0="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-devanagari-400",
+   "role": "Deva",
+   "family": "noto-sans-devanagari",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-devanagari@0.4.2/400Regular/NotoSansDevanagari_400Regular.ttf",
+   "dest": "fonts/NotoSansDevanagari-Regular.ttf",
+   "size": 217048,
+   "sha256": "MPILE1sre4w3DqMN2MiPUXTBIJ8Dc1NK1MgUcX83W54="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-devanagari-700",
+   "role": "Deva",
+   "family": "noto-sans-devanagari",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-devanagari@0.4.2/700Bold/NotoSansDevanagari_700Bold.ttf",
+   "dest": "fonts/NotoSansDevanagari-Bold.ttf",
+   "size": 217620,
+   "sha256": "YU0b8IfQguiPCAKmJZ2W7IRjUcCm+3NilK8B+t0J66w="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-devanagari-license",
+   "family": "noto-sans-devanagari",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-devanagari@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-devanagari.txt",
+   "size": 4386,
+   "sha256": "ohb2+NhccigJPg7l4ljZ03fmZx9orLTbGTCylYPQ8zE="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-bengali-400",
+   "role": "Beng",
+   "family": "noto-sans-bengali",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-bengali@0.4.4/400Regular/NotoSansBengali_400Regular.ttf",
+   "dest": "fonts/NotoSansBengali-Regular.ttf",
+   "size": 141064,
+   "sha256": "aCbZZnly8PluSMRveiTnCv6XIFAy5ilc+x8T+7uLkKM="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-bengali-700",
+   "role": "Beng",
+   "family": "noto-sans-bengali",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-bengali@0.4.4/700Bold/NotoSansBengali_700Bold.ttf",
+   "dest": "fonts/NotoSansBengali-Bold.ttf",
+   "size": 141476,
+   "sha256": "OkSkzyxPecPq2PUt/9Wzpm8LJIN5LWa62B4aUeiIv9Y="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-bengali-license",
+   "family": "noto-sans-bengali",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-bengali@0.4.4/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-bengali.txt",
+   "size": 4383,
+   "sha256": "dU8OIhqn1akVSJ878fIP5T3cNasoNKTZFlbXj5Yi3nA="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-gurmukhi-400",
+   "role": "Guru",
+   "family": "noto-sans-gurmukhi",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-gurmukhi@0.4.1/400Regular/NotoSansGurmukhi_400Regular.ttf",
+   "dest": "fonts/NotoSansGurmukhi-Regular.ttf",
+   "size": 58724,
+   "sha256": "Kw++jUzCoYqgjG8h05JEI8ET+37G14anfDDPHTFTxMc="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-gurmukhi-700",
+   "role": "Guru",
+   "family": "noto-sans-gurmukhi",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-gurmukhi@0.4.1/700Bold/NotoSansGurmukhi_700Bold.ttf",
+   "dest": "fonts/NotoSansGurmukhi-Bold.ttf",
+   "size": 58784,
+   "sha256": "SbTRPugMm6iuAIlItD3FPyAPYZ2LwgbKyt22t4HEliU="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-gurmukhi-license",
+   "family": "noto-sans-gurmukhi",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-gurmukhi@0.4.1/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-gurmukhi.txt",
+   "size": 4384,
+   "sha256": "P3RRt+LIOBvgxXEvew3Vwtdf54euFqmfGLf6RWJ6D94="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-gujarati-400",
+   "role": "Gujr",
+   "family": "noto-sans-gujarati",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-gujarati@0.4.2/400Regular/NotoSansGujarati_400Regular.ttf",
+   "dest": "fonts/NotoSansGujarati-Regular.ttf",
+   "size": 175148,
+   "sha256": "fMDzQL6O+LY/khgf1VdqSxljEFn9ZXbG/V/NQPFUNhA="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-gujarati-700",
+   "role": "Gujr",
+   "family": "noto-sans-gujarati",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-gujarati@0.4.2/700Bold/NotoSansGujarati_700Bold.ttf",
+   "dest": "fonts/NotoSansGujarati-Bold.ttf",
+   "size": 175324,
+   "sha256": "1a7i++HeyE6OVOxy39odE48UAd3xjwa70R6otk+LRbI="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-gujarati-license",
+   "family": "noto-sans-gujarati",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-gujarati@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-gujarati.txt",
+   "size": 4384,
+   "sha256": "wLiJd6oYteT9BdZG1WDaif3mG2WB+kUHywDdkL0b99Q="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-oriya-400",
+   "role": "Orya",
+   "family": "noto-sans-oriya",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-oriya@0.4.2/400Regular/NotoSansOriya_400Regular.ttf",
+   "dest": "fonts/NotoSansOriya-Regular.ttf",
+   "size": 170112,
+   "sha256": "ujg6YDhptYdNiKUczZqlJq79GBMMSXuubOJdsJUH3W4="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-oriya-700",
+   "role": "Orya",
+   "family": "noto-sans-oriya",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-oriya@0.4.2/700Bold/NotoSansOriya_700Bold.ttf",
+   "dest": "fonts/NotoSansOriya-Bold.ttf",
+   "size": 170380,
+   "sha256": "GUFuXp9LzyCJYOQ7oePEFWTeYy0GABxKF2veDorJI90="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-oriya-license",
+   "family": "noto-sans-oriya",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-oriya@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-oriya.txt",
+   "size": 4381,
+   "sha256": "yQ/xWt4mOkkUjjWvNOnBd8bVaIHoEmCynxASPp4ifso="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-tamil-400",
+   "role": "Taml",
+   "family": "noto-sans-tamil",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-tamil@0.4.3/400Regular/NotoSansTamil_400Regular.ttf",
+   "dest": "fonts/NotoSansTamil-Regular.ttf",
+   "size": 78988,
+   "sha256": "8m2LZr9vON2a9jJqUhiPoaigubKQXEvX4HyGX2WoXXk="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-tamil-700",
+   "role": "Taml",
+   "family": "noto-sans-tamil",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-tamil@0.4.3/700Bold/NotoSansTamil_700Bold.ttf",
+   "dest": "fonts/NotoSansTamil-Bold.ttf",
+   "size": 79016,
+   "sha256": "xKv+bxKRVoJHr7Vo/mpmZYT5v3yR9+Fj/WKKuzaK8xY="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-tamil-license",
+   "family": "noto-sans-tamil",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-tamil@0.4.3/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-tamil.txt",
+   "size": 4381,
+   "sha256": "+P+M59CoG/jV4SHGNe8CclDFMfL9N9WYi43W5F8Z1/E="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-telugu-400",
+   "role": "Telu",
+   "family": "noto-sans-telugu",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-telugu@0.4.2/400Regular/NotoSansTelugu_400Regular.ttf",
+   "dest": "fonts/NotoSansTelugu-Regular.ttf",
+   "size": 179900,
+   "sha256": "f87yNTgPlF1Kl/3+wDCVKvq2kHAEz6N+1mT+2NSWLqw="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-telugu-700",
+   "role": "Telu",
+   "family": "noto-sans-telugu",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-telugu@0.4.2/700Bold/NotoSansTelugu_700Bold.ttf",
+   "dest": "fonts/NotoSansTelugu-Bold.ttf",
+   "size": 180348,
+   "sha256": "JfJAK/pTfHTFxVVFKtKjKJyvWSXv6rwRasS5BGm0Kmo="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-telugu-license",
+   "family": "noto-sans-telugu",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-telugu@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-telugu.txt",
+   "size": 4382,
+   "sha256": "SBxyqPG09kWn5rEDJr5BstosFctHD/SKB/q3c+7QAQI="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-kannada-400",
+   "role": "Knda",
+   "family": "noto-sans-kannada",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-kannada@0.4.3/400Regular/NotoSansKannada_400Regular.ttf",
+   "dest": "fonts/NotoSansKannada-Regular.ttf",
+   "size": 148988,
+   "sha256": "QOgYjJjjkTquIkHVcLF5/cKf2Q7La13EN2KYvL5Fw4s="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-kannada-700",
+   "role": "Knda",
+   "family": "noto-sans-kannada",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-kannada@0.4.3/700Bold/NotoSansKannada_700Bold.ttf",
+   "dest": "fonts/NotoSansKannada-Bold.ttf",
+   "size": 149124,
+   "sha256": "u6TVjZ1aWINMS8pQzzsAzCMLBTQVZs8Ilh5jLvXGq3U="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-kannada-license",
+   "family": "noto-sans-kannada",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-kannada@0.4.3/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-kannada.txt",
+   "size": 4383,
+   "sha256": "nUmk5W35s2QDsTn0i/B/2HzF5xbLMgPFSwS2dK2xYjg="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-malayalam-400",
+   "role": "Mlym",
+   "family": "noto-sans-malayalam",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-malayalam@0.4.2/400Regular/NotoSansMalayalam_400Regular.ttf",
+   "dest": "fonts/NotoSansMalayalam-Regular.ttf",
+   "size": 106808,
+   "sha256": "aMv+rHF3cA2HZx8qO9s9tw+iYBbkHNrCTiCHe/NzZIU="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-malayalam-700",
+   "role": "Mlym",
+   "family": "noto-sans-malayalam",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-malayalam@0.4.2/700Bold/NotoSansMalayalam_700Bold.ttf",
+   "dest": "fonts/NotoSansMalayalam-Bold.ttf",
+   "size": 106764,
+   "sha256": "O3FyI8PQbtckrM4F2HrEC7Y9S+xf26KCy+zFsfV8Bdo="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-malayalam-license",
+   "family": "noto-sans-malayalam",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-malayalam@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-malayalam.txt",
+   "size": 4385,
+   "sha256": "HfGBY6C/YPAhMUAboWCd+QBR9AxAR2hN2hyKLpWG9/I="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-sinhala-400",
+   "role": "Sinh",
+   "family": "noto-sans-sinhala",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-sinhala@0.4.2/400Regular/NotoSansSinhala_400Regular.ttf",
+   "dest": "fonts/NotoSansSinhala-Regular.ttf",
+   "size": 243496,
+   "sha256": "M6d7aWXlJF8bq4WOrQnkeJqqjaqRj54m6SSwFqPh170="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-sinhala-700",
+   "role": "Sinh",
+   "family": "noto-sans-sinhala",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-sinhala@0.4.2/700Bold/NotoSansSinhala_700Bold.ttf",
+   "dest": "fonts/NotoSansSinhala-Bold.ttf",
+   "size": 243160,
+   "sha256": "abee2OZDqGzzty6XG/3HRbHSEeDJDor+H5NBMGqVDW4="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-sinhala-license",
+   "family": "noto-sans-sinhala",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-sinhala@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-sinhala.txt",
+   "size": 4383,
+   "sha256": "LW98Q7zmH0sZGTefkBvGE0hPUoX1ILbSm7fB8xsX6EE="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-arabic-400",
+   "role": "Arab",
+   "family": "noto-sans-arabic",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-arabic@0.4.3/400Regular/NotoSansArabic_400Regular.ttf",
+   "dest": "fonts/NotoSansArabic-Regular.ttf",
+   "size": 194176,
+   "sha256": "JSYpyg6HtiM4USSbjL97Q0RSEajK8ZnxswahkgIlFQg="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-arabic-700",
+   "role": "Arab",
+   "family": "noto-sans-arabic",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-arabic@0.4.3/700Bold/NotoSansArabic_700Bold.ttf",
+   "dest": "fonts/NotoSansArabic-Bold.ttf",
+   "size": 194380,
+   "sha256": "qGpwT/izFQgvSFmwTC+PdG9M77FFU+8QUF8UPg1IKdM="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-arabic-license",
+   "family": "noto-sans-arabic",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-arabic@0.4.3/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-arabic.txt",
+   "size": 4382,
+   "sha256": "B/xwv+uYXMGoeoWH0KDIC6sRyGydw/2VtvDLMy+YPpY="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-thai-400",
+   "role": "Thai",
+   "family": "noto-sans-thai",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-thai@0.4.2/400Regular/NotoSansThai_400Regular.ttf",
+   "dest": "fonts/NotoSansThai-Regular.ttf",
+   "size": 47484,
+   "sha256": "mstYXYZiyk7Rsc9Yid+hOT+FVRA7OYbh6h469PrvcL0="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-thai-700",
+   "role": "Thai",
+   "family": "noto-sans-thai",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-thai@0.4.2/700Bold/NotoSansThai_700Bold.ttf",
+   "dest": "fonts/NotoSansThai-Bold.ttf",
+   "size": 47480,
+   "sha256": "C+VE80ezq2OCvcK1VaeDcnpIWKPcFAZwQGkkZwln2RY="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-thai-license",
+   "family": "noto-sans-thai",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-thai@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-thai.txt",
+   "size": 4380,
+   "sha256": "Lpj9I6UtJT24YSzVlCyPL/QRGyHSNnBQ/cqR2MzDdKA="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-lao-400",
+   "role": "Laoo",
+   "family": "noto-sans-lao",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-lao@0.4.2/400Regular/NotoSansLao_400Regular.ttf",
+   "dest": "fonts/NotoSansLao-Regular.ttf",
+   "size": 53076,
+   "sha256": "D7Ipw6KcTG6Raw6ifLgjqp2Jl1HGMGtvykKLg/7t830="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-lao-700",
+   "role": "Laoo",
+   "family": "noto-sans-lao",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-lao@0.4.2/700Bold/NotoSansLao_700Bold.ttf",
+   "dest": "fonts/NotoSansLao-Bold.ttf",
+   "size": 53216,
+   "sha256": "bWZrMasjaoNetT246gDxWqAms/fIDDEzEmKa0QU3f3s="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-lao-license",
+   "family": "noto-sans-lao",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-lao@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-lao.txt",
+   "size": 4379,
+   "sha256": "pCmTmZlEhF+1r2k+pnijcqBT2x8JgdVekR3PqdMw8nk="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-khmer-400",
+   "role": "Khmr",
+   "family": "noto-sans-khmer",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-khmer@0.4.3/400Regular/NotoSansKhmer_400Regular.ttf",
+   "dest": "fonts/NotoSansKhmer-Regular.ttf",
+   "size": 105696,
+   "sha256": "//b0FThmFtjZnE9kuHblTm4jHcDAB8h6YbJUs3lZV/k="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-khmer-700",
+   "role": "Khmr",
+   "family": "noto-sans-khmer",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-khmer@0.4.3/700Bold/NotoSansKhmer_700Bold.ttf",
+   "dest": "fonts/NotoSansKhmer-Bold.ttf",
+   "size": 106224,
+   "sha256": "xy8BUm8DsWtko1XMiYYFyVDAxb3O9tAJdKjnUzWNOo4="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-khmer-license",
+   "family": "noto-sans-khmer",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-khmer@0.4.3/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-khmer.txt",
+   "size": 4381,
+   "sha256": "vgQH8GCupIeH/5512NOu3vcK7xE7POmsom/arNELGHA="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-myanmar-400",
+   "role": "Mymr",
+   "family": "noto-sans-myanmar",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-myanmar@0.4.2/400Regular/NotoSansMyanmar_400Regular.ttf",
+   "dest": "fonts/NotoSansMyanmar-Regular.ttf",
+   "size": 183164,
+   "sha256": "UsJ/4mQ+PjS647PYhl9qJADoyVXRrb4xGXnqASEW6xM="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-myanmar-700",
+   "role": "Mymr",
+   "family": "noto-sans-myanmar",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-myanmar@0.4.2/700Bold/NotoSansMyanmar_700Bold.ttf",
+   "dest": "fonts/NotoSansMyanmar-Bold.ttf",
+   "size": 183356,
+   "sha256": "6MBlC9FsJ53GS3uquzP9WwJm5O+ABf42/YEi3MQ9uhg="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-myanmar-license",
+   "family": "noto-sans-myanmar",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-myanmar@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-myanmar.txt",
+   "size": 4383,
+   "sha256": "JGp1hZJnr32kZoI5adLitAfthFXuX3T0yNY9h4O+m1c="
+  },
+  {
+   "group": "font",
+   "id": "noto-serif-tibetan-400",
+   "role": "Tibt",
+   "family": "noto-serif-tibetan",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-serif-tibetan@0.4.2/400Regular/NotoSerifTibetan_400Regular.ttf",
+   "dest": "fonts/NotoSerifTibetan-Regular.ttf",
+   "size": 736448,
+   "sha256": "M70R2nEa2Pv1Xl3yXynm69/OU0JPtB1hx8a4PCupSM8="
+  },
+  {
+   "group": "font",
+   "id": "noto-serif-tibetan-700",
+   "role": "Tibt",
+   "family": "noto-serif-tibetan",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-serif-tibetan@0.4.2/700Bold/NotoSerifTibetan_700Bold.ttf",
+   "dest": "fonts/NotoSerifTibetan-Bold.ttf",
+   "size": 739048,
+   "sha256": "tCZ4qqrG4LvSZ9z1v3BC+YL9kqNoaKI30Jzmwzj2NIA="
+  },
+  {
+   "group": "license",
+   "id": "noto-serif-tibetan-license",
+   "family": "noto-serif-tibetan",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-serif-tibetan@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-serif-tibetan.txt",
+   "size": 4383,
+   "sha256": "AHd4n8PLIPNYJ4ukxkN+sUrel9TT4ygeqkKFPvzZ3Is="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-ethiopic-400",
+   "role": "Ethi",
+   "family": "noto-sans-ethiopic",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-ethiopic@0.4.2/400Regular/NotoSansEthiopic_400Regular.ttf",
+   "dest": "fonts/NotoSansEthiopic-Regular.ttf",
+   "size": 366892,
+   "sha256": "Mh/xhuDwZqRiV8MAjooiBwcgNQqdF/ijLQ09pT9S56I="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-ethiopic-700",
+   "role": "Ethi",
+   "family": "noto-sans-ethiopic",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-ethiopic@0.4.2/700Bold/NotoSansEthiopic_700Bold.ttf",
+   "dest": "fonts/NotoSansEthiopic-Bold.ttf",
+   "size": 366840,
+   "sha256": "uWj31cedbKr/XikDGxWYVV9LFU3nRW3VG3yGb5DTdZc="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-ethiopic-license",
+   "family": "noto-sans-ethiopic",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-ethiopic@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-ethiopic.txt",
+   "size": 4384,
+   "sha256": "cmBrI/MSyyWXOVjyiS1NLCAS3qutvw92MjJiSpZJ/Gk="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-armenian-400",
+   "role": "Armn",
+   "family": "noto-sans-armenian",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-armenian@0.4.2/400Regular/NotoSansArmenian_400Regular.ttf",
+   "dest": "fonts/NotoSansArmenian-Regular.ttf",
+   "size": 49932,
+   "sha256": "Z4qJ9dr7JbcbpcMjtCileeTmZOncjDW58dMn2C/J5bo="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-armenian-700",
+   "role": "Armn",
+   "family": "noto-sans-armenian",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-armenian@0.4.2/700Bold/NotoSansArmenian_700Bold.ttf",
+   "dest": "fonts/NotoSansArmenian-Bold.ttf",
+   "size": 49952,
+   "sha256": "vq8NjVKhGNEIqeRQLT8/u80O144mvMANnYCTLDQrk0o="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-armenian-license",
+   "family": "noto-sans-armenian",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-armenian@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-armenian.txt",
+   "size": 4384,
+   "sha256": "BGg1izFvafQFtVyt+KgxThbjYQuP6q2WdyvV2WgRLQI="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-georgian-400",
+   "role": "Geor",
+   "family": "noto-sans-georgian",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-georgian@0.4.4/400Regular/NotoSansGeorgian_400Regular.ttf",
+   "dest": "fonts/NotoSansGeorgian-Regular.ttf",
+   "size": 62928,
+   "sha256": "eHg+n+UzCyiVLuJDM0Cz8GMpdLqFT8vPg+//HZutFXQ="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-georgian-700",
+   "role": "Geor",
+   "family": "noto-sans-georgian",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-georgian@0.4.4/700Bold/NotoSansGeorgian_700Bold.ttf",
+   "dest": "fonts/NotoSansGeorgian-Bold.ttf",
+   "size": 62872,
+   "sha256": "E+hUOR3oL8yeuZRVgjPWHeG31hWIP9W/h6phthHHS5Q="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-georgian-license",
+   "family": "noto-sans-georgian",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-georgian@0.4.4/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-georgian.txt",
+   "size": 4384,
+   "sha256": "jAImPF1z1AVE+e2R4wxOlHQHBXo8xDDXt4YYmuzv9t8="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-syriac-400",
+   "role": "Syrc",
+   "family": "noto-sans-syriac",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-syriac@0.4.2/400Regular/NotoSansSyriac_400Regular.ttf",
+   "dest": "fonts/NotoSansSyriac-Regular.ttf",
+   "size": 84320,
+   "sha256": "36hwlmqDokQKC7OS/Ws5BY5xLCrUk/v63O6gnQcZG48="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-syriac-700",
+   "role": "Syrc",
+   "family": "noto-sans-syriac",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-syriac@0.4.2/700Bold/NotoSansSyriac_700Bold.ttf",
+   "dest": "fonts/NotoSansSyriac-Bold.ttf",
+   "size": 84648,
+   "sha256": "NROC33LgA3LTMPjZFFdMBmBoMC/KbnlBgC3cvjGgFJM="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-syriac-license",
+   "family": "noto-sans-syriac",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-syriac@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-syriac.txt",
+   "size": 4382,
+   "sha256": "ZEKGDa0nAKq+zirHJSaAsaW/wJh87Bygw9YFq48LeXU="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-thaana-400",
+   "role": "Thaa",
+   "family": "noto-sans-thaana",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-thaana@0.4.2/400Regular/NotoSansThaana_400Regular.ttf",
+   "dest": "fonts/NotoSansThaana-Regular.ttf",
+   "size": 47260,
+   "sha256": "cRievqR+v+vqp609HlRFDvxBlWHlMj49+bEr92gdJxs="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-thaana-700",
+   "role": "Thaa",
+   "family": "noto-sans-thaana",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-thaana@0.4.2/700Bold/NotoSansThaana_700Bold.ttf",
+   "dest": "fonts/NotoSansThaana-Bold.ttf",
+   "size": 47260,
+   "sha256": "pdDk2znjIfGfh1q8i/ROlg6bI+iNPwgtziBGNEQhxTE="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-thaana-license",
+   "family": "noto-sans-thaana",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-thaana@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-thaana.txt",
+   "size": 4382,
+   "sha256": "Xeb7/pyiVQn9YOR74/qzzCNqviC8GxI6XCvRLwZ/0Tw="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-cherokee-400",
+   "role": "Cher",
+   "family": "noto-sans-cherokee",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-cherokee@0.4.2/400Regular/NotoSansCherokee_400Regular.ttf",
+   "dest": "fonts/NotoSansCherokee-Regular.ttf",
+   "size": 111200,
+   "sha256": "sxCkrYb3Hw6EgTPGCnjVm+d4Y6Dm9NQU3hpDc9+wxD8="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-cherokee-700",
+   "role": "Cher",
+   "family": "noto-sans-cherokee",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-cherokee@0.4.2/700Bold/NotoSansCherokee_700Bold.ttf",
+   "dest": "fonts/NotoSansCherokee-Bold.ttf",
+   "size": 111336,
+   "sha256": "1TUgySWg4C3y3Q6ZUMV1mIxdCvmvPv4PU1/GobceZjk="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-cherokee-license",
+   "family": "noto-sans-cherokee",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-cherokee@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-cherokee.txt",
+   "size": 4384,
+   "sha256": "1/nKDPG5vLfpRpe84xsux6VXHFHeuPHy9BHd+aZ4Wd0="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-canadian-aboriginal-400",
+   "role": "Cans",
+   "family": "noto-sans-canadian-aboriginal",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-canadian-aboriginal@0.4.1/400Regular/NotoSansCanadianAboriginal_400Regular.ttf",
+   "dest": "fonts/NotoSansCanadianAboriginal-Regular.ttf",
+   "size": 134532,
+   "sha256": "vTiYxtortsQRmcvY0CFMGCWw9uLwfYKZpAFwk2+7yHk="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-canadian-aboriginal-700",
+   "role": "Cans",
+   "family": "noto-sans-canadian-aboriginal",
+   "weight": 700,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-canadian-aboriginal@0.4.1/700Bold/NotoSansCanadianAboriginal_700Bold.ttf",
+   "dest": "fonts/NotoSansCanadianAboriginal-Bold.ttf",
+   "size": 134212,
+   "sha256": "+AmCSOVK+pQ/vogOy5lahu9Nbvv0PDaBhahJsUcxU4s="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-canadian-aboriginal-license",
+   "family": "noto-sans-canadian-aboriginal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-canadian-aboriginal@0.4.1/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-canadian-aboriginal.txt",
+   "size": 4395,
+   "sha256": "UHzEZuQ9AhZiuekyClWoF5jSk+1qSoDI1Rn5F72Q/es="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-mongolian-400",
+   "role": "Mong",
+   "family": "noto-sans-mongolian",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-mongolian@0.4.2/400Regular/NotoSansMongolian_400Regular.ttf",
+   "dest": "fonts/NotoSansMongolian-Regular.ttf",
+   "size": 375600,
+   "sha256": "AJMX5k1DqufaoIZX0d0CWcX2A/q6Huj0tNcpuMRihk0="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-mongolian-license",
+   "family": "noto-sans-mongolian",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-mongolian@0.4.2/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-mongolian.txt",
+   "size": 4385,
+   "sha256": "26rZOG8VeZMOYBOdHPNpE9psRfAyQzeYu4vy5ZEshGc="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-symbols-2-400",
+   "role": "Zsym",
+   "family": "noto-sans-symbols-2",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-symbols-2@0.4.1/400Regular/NotoSansSymbols2_400Regular.ttf",
+   "dest": "fonts/NotoSansSymbols2-Regular.ttf",
+   "size": 1228868,
+   "sha256": "9n9Axl+SnwKYJ6s3z9xIl9/Zrjwo2emLpG4NUuOeuX4="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-symbols-2-license",
+   "family": "noto-sans-symbols-2",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-symbols-2@0.4.1/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-symbols-2.txt",
+   "size": 4383,
+   "sha256": "sRjdQTN4BqXUeXBSx3yvO9CWrteD5eshtNERVDUeGsA="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-sc-400",
+   "role": "Hans",
+   "family": "noto-sans-sc",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-sc@0.4.4/400Regular/NotoSansSC_400Regular.ttf",
+   "dest": "fonts/NotoSansSC-Regular.ttf",
+   "size": 10559284,
+   "sha256": "1F9n8KfAyj8laVB3fOamHMfOX5aW0CkAy7qsJfiqfRY="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-sc-license",
+   "family": "noto-sans-sc",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-sc@0.4.4/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-sc.txt",
+   "size": 4388,
+   "sha256": "HAXGjDT5cIQVqtpR8X4bAJLSzqcJv0qUzTgRT55z19k="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-jp-400",
+   "role": "Jpan",
+   "family": "noto-sans-jp",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-jp@0.4.4/400Regular/NotoSansJP_400Regular.ttf",
+   "dest": "fonts/NotoSansJP-Regular.ttf",
+   "size": 5731428,
+   "sha256": "YlXqRpLpfvJzMDBPuW/WUPkRH4aM1YX88oAtQoI5MOU="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-jp-license",
+   "family": "noto-sans-jp",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-jp@0.4.4/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-jp.txt",
+   "size": 4388,
+   "sha256": "HAXGjDT5cIQVqtpR8X4bAJLSzqcJv0qUzTgRT55z19k="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-tc-400",
+   "role": "Hant",
+   "family": "noto-sans-tc",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-tc@0.4.4/400Regular/NotoSansTC_400Regular.ttf",
+   "dest": "fonts/NotoSansTC-Regular.ttf",
+   "size": 7109460,
+   "sha256": "rdNdU/cHJ2V7RQlTFnfE43ErZ989VGYe/e5dOgwW2VQ="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-tc-license",
+   "family": "noto-sans-tc",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-tc@0.4.4/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-tc.txt",
+   "size": 4388,
+   "sha256": "HAXGjDT5cIQVqtpR8X4bAJLSzqcJv0qUzTgRT55z19k="
+  },
+  {
+   "group": "font",
+   "id": "noto-sans-kr-400",
+   "role": "Kore",
+   "family": "noto-sans-kr",
+   "weight": 400,
+   "style": "normal",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-kr@0.4.4/400Regular/NotoSansKR_400Regular.ttf",
+   "dest": "fonts/NotoSansKR-Regular.ttf",
+   "size": 6191364,
+   "sha256": "tKdH54gFvCW2ENz8MAPLX7Li7ANHY3dLJCFu0ViJ7vQ="
+  },
+  {
+   "group": "license",
+   "id": "noto-sans-kr-license",
+   "family": "noto-sans-kr",
+   "url": "https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-kr@0.4.4/LICENSE_FONT",
+   "dest": "fonts/licenses/noto-sans-kr.txt",
+   "size": 4388,
+   "sha256": "HAXGjDT5cIQVqtpR8X4bAJLSzqcJv0qUzTgRT55z19k="
+  }
+ ]
+}

@@ -51,23 +51,27 @@ test('zooms in, out and back to fit width', async ({ page }) => {
   const fit = page.getByRole('button', { name: 'Fit width' });
   await expect(fit).toHaveAttribute('aria-pressed', 'true');
   const fitWidth = await page.locator('#page-stage').evaluate((el) => el.offsetWidth);
-  // 1280 px window − 200 px sidebar − 48 px padding − scrollbar gutter.
-  expect(fitWidth).toBeGreaterThan(950);
-  expect(fitWidth).toBeLessThan(1032);
+  // The page fills the viewer's width, less its 24 px padding on each side.
+  const available = await page.locator('#viewer-scroll').evaluate((el) => el.clientWidth - 48);
+  expect(Math.abs(fitWidth - available)).toBeLessThanOrEqual(1);
 
-  // Fit width is about 122% here, so zooming out steps to 110%, then 100%.
-  const zoomOut = page.getByRole('button', { name: 'Zoom out' });
-  await zoomOut.click();
+  // Zooming steps through fixed levels: out goes to the next one below.
+  const label = page.locator('#zoom-label');
+  const percent = async () => parseInt(await label.textContent(), 10);
+  const fitPercent = await percent();
+  await page.getByRole('button', { name: 'Zoom out' }).click();
   await expect(fit).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#zoom-label')).toHaveText('110%');
-  await zoomOut.click();
-  await expect(page.locator('#zoom-label')).toHaveText('100%');
+  await expect.poll(percent).toBeLessThan(fitPercent);
+
   // 100% is the physical size: 8.5 in × 96 px/in.
+  const zoomIn = page.getByRole('button', { name: 'Zoom in' });
+  while ((await percent()) < 100) await zoomIn.click();
+  await expect(label).toHaveText('100%');
   await expect.poll(() => page.locator('#page-stage').evaluate((el) => el.offsetWidth)).toBe(816);
   await waitForPageCanvas(page);
 
-  await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect(page.locator('#zoom-label')).toHaveText('110%');
+  await zoomIn.click();
+  await expect(label).toHaveText('110%');
 
   await fit.click();
   await expect(fit).toHaveAttribute('aria-pressed', 'true');

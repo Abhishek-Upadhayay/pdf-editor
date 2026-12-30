@@ -1,5 +1,5 @@
 import { displaySize } from '../model.js';
-import { contentKey } from '../pdf/preview.js';
+import { contentKey } from '../pdf/page-edits.js';
 
 /** CSS pixels per PDF point: 100% zoom shows the page at its physical size. */
 export const CSS_UNITS = 96 / 72;

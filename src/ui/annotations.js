@@ -1,7 +1,7 @@
 import { clampBoxPosition, maxScaleWithinBounds, offsetAlongAxes, screenRotation, viewportScale } from '../geometry.js';
 import { addAnnotation, displaySize, findAnnotation, nextId, removeAnnotation, updateAnnotation } from '../model.js';
 import { regionFromTextItem } from '../pdf/text-layout.js';
-import { TEXT_LINE_HEIGHT, cssFont, metricsFor } from '../text.js';
+import { DEFAULT_FONT, TEXT_LINE_HEIGHT, cssFont, metricsFor } from '../text.js';
 import { currentPage } from './viewer.js';
 
 const DRAG_THRESHOLD = 3; // CSS px a press must move before it becomes a drag
@@ -52,6 +52,7 @@ export function renderStaticAnnotations(container, page, viewport, images) {
       if (annotation.type === 'text') {
         el = document.createElement('div');
         el.className = 'static-annotation static-text';
+        el.dir = 'auto';
         el.textContent = annotation.text;
         el.style.color = annotation.color;
         applyFont(el, annotation);
@@ -68,12 +69,15 @@ export function renderStaticAnnotations(container, page, viewport, images) {
   );
 }
 
-/** Sizes a textarea to its content. */
+/**
+ * Sizes a textarea to its content. Its padding (see styles.css) gives the
+ * caret room at the end of lines, and tall scripts room above and below,
+ * without moving the text.
+ */
 function autosize(input) {
   input.style.width = '0px';
   input.style.height = '0px';
-  // 2 px of room for the caret at the end of the longest line.
-  input.style.width = `${input.scrollWidth + 2}px`;
+  input.style.width = `${input.scrollWidth}px`;
   input.style.height = `${input.scrollHeight}px`;
   input.parentElement.classList.toggle('is-empty', input.value.length === 0);
 }
@@ -94,9 +98,11 @@ function autosize(input) {
  * @param {(page: object, region: object) => { editable: boolean, reason?: string, font?: string, color?: string }} options.inspectExistingText
  * @param {() => object} options.getTextMetrics - measured baselines per font
  * @param {(message: string) => void} options.notify
+ * @param {(page: object, region: object) => Promise<{ path: number[], box: number[], color: string } | null>} [options.findImageUnder]
+ *   - the image under invisible text (a scanned page's text layer)
  */
 export function createAnnotationLayer({
-  store, stage, scroll, viewer, editPages, getTextDefaults, inspectExistingText, getTextMetrics, notify,
+  store, stage, scroll, viewer, editPages, getTextDefaults, inspectExistingText, getTextMetrics, notify, findImageUnder,
 }) {
   const layer = document.createElement('div');
   layer.className = 'annotation-layer';
@@ -144,6 +150,7 @@ export function createAnnotationLayer({
       input.tabIndex = -1;
       input.rows = 1;
       input.wrap = 'off';
+      input.dir = 'auto'; // right-to-left scripts align right, as in the PDF
       input.spellcheck = false;
       // Deleted existing text shows the original, struck through.
       input.placeholder = annotation.replaces ? annotation.replaces.text : 'Type here';
@@ -305,22 +312,13 @@ export function createAnnotationLayer({
   }
 
   /**
-   * Starts editing a piece of the page's existing text: a replacement text
-   * box with the same words, in the closest standard font, at the same
-   * baseline. The original characters disappear from the page.
+   * Opens a replacement text box over existing text: the same words at the
+   * same baseline and size. `replaces` says what disappears from the page.
    */
-  function editExisting(item) {
-    const page = currentPage(store.get());
-    if (!isReady(page)) return;
-    const region = regionFromTextItem(item);
-    const result = inspectExistingText(page, region);
-    if (!result.editable) {
-      notify(result.reason);
-      return;
-    }
+  function createReplacement(page, { text, region, font, color, replaces }) {
     const fontSize = region.size;
     const rotation = ((Math.atan2(region.direction[1], region.direction[0]) * 180) / Math.PI + 360) % 360;
-    const { baseline } = metricsFor(getTextMetrics(), result.font);
+    const { baseline } = metricsFor(getTextMetrics(), font);
     // The box's top-left corner sits one baseline above the original baseline.
     const topLeft = offsetAlongAxes({ x: region.origin[0], y: region.origin[1] }, rotation, 0, -baseline * fontSize);
     const annotation = {
@@ -329,16 +327,61 @@ export function createAnnotationLayer({
       x: topLeft.x,
       y: topLeft.y,
       rotation,
-      text: item.str,
+      text,
       fontSize,
-      color: result.color,
-      font: result.font,
-      replaces: { region, text: item.str },
+      color,
+      font,
+      replaces,
     };
     const dirtyBefore = store.get().dirty;
     editPages((pages) => addAnnotation(pages, page.id, annotation), { selectedAnnotationId: annotation.id });
     pendingExisting = { id: annotation.id, snapshot: annotation, dirtyBefore };
     startEditing(annotation.id);
+  }
+
+  /**
+   * Starts editing a piece of the page's existing text, in the closest
+   * standard font. The original characters disappear from the page.
+   */
+  async function editExisting(item) {
+    const page = currentPage(store.get());
+    if (!isReady(page)) return;
+    const region = regionFromTextItem(item);
+    const result = inspectExistingText(page, region);
+    if (result.editable) {
+      createReplacement(page, { text: item.str, region, font: result.font, color: result.color, replaces: { region, text: item.str } });
+      return;
+    }
+    if (result.invisible && findImageUnder) {
+      // A scanned page's text layer: what shows is the picture of the text,
+      // so that is what gets edited, along with the invisible text.
+      const image = await findImageUnder(page, region);
+      const still = currentPage(store.get());
+      if (image && still?.id === page.id && isReady(still)) {
+        createReplacement(still, {
+          text: item.str,
+          region,
+          font: DEFAULT_FONT,
+          color: image.color,
+          replaces: { region, text: item.str, image: { path: image.path, box: image.box, core: image.core } },
+        });
+        return;
+      }
+    }
+    notify(result.reason);
+  }
+
+  /** Starts editing a line of text found in an image. */
+  function editImageText(line) {
+    const page = currentPage(store.get());
+    if (!isReady(page)) return;
+    createReplacement(page, {
+      text: line.text,
+      region: line.region,
+      font: DEFAULT_FONT,
+      color: line.color,
+      replaces: { text: line.text, image: { path: line.path, box: line.box, core: line.core } },
+    });
   }
 
   // ---------- Moving ----------
@@ -645,6 +688,7 @@ export function createAnnotationLayer({
     },
 
     editExisting,
+    editImageText,
 
     /** Brings back the original of the selected edited text. */
     restoreSelected() {

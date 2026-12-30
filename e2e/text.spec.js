@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { textItems } from '../test/pdf-inspect.js';
+import { textItems, textLines } from '../test/pdf-inspect.js';
 import { downloadPdf, files, openPdf, trackErrors, waitForPageCanvas, waitForThumbnails } from './helpers.js';
 
 const textBoxes = (page) => page.locator('.annotation-text');
@@ -139,16 +139,18 @@ test('moves text by dragging and with the arrow keys, inside the page', async ({
   expect(item.transform[5]).toBeGreaterThan(792 - 14 * 1.2);
 });
 
-test('warns about characters the built-in font cannot save', async ({ page }) => {
+test('warns about characters no available font has', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Add text' }).click();
-  await page.keyboard.type('Checked ✓');
+  // ✓ comes from a symbols font; there is no font for emoji.
+  await page.keyboard.type('Checked ✓ 😀');
   await expect(page.locator('#text-warning')).toBeVisible();
   await page.keyboard.press('Escape');
 
   const { bytes } = await downloadPdf(page);
-  expect((await addedText(bytes)).map((i) => i.str)).toEqual(['Checked ?']);
-  await expect(page.locator('.toast').last()).toContainText('1 character not supported by the built-in font was saved as “?”');
+  const lines = (await textLines(bytes)).map((l) => l.text).filter((t) => !/Page \d/.test(t));
+  expect(lines).toEqual(['Checked ✓ ?']);
+  await expect(page.locator('.toast').last()).toContainText('1 character that no available font has was saved as “?”');
 });
 
 test('selection is cleared when switching pages', async ({ page }) => {

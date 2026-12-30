@@ -75,7 +75,39 @@ export function editableItems(content) {
   return mergeMonospacedWords(visible, content.styles);
 }
 
-export function createExistingTextLayer({ stage, viewer, onPick }) {
+/** A text item shaped like PDF.js's, for a line found in an image. */
+function itemForImageLine(line) {
+  const { origin, direction, up, length, size } = line.region;
+  return {
+    str: line.text,
+    transform: [direction[0] * size, direction[1] * size, up[0] * size, up[1] * size, origin[0], origin[1]],
+    width: length,
+  };
+}
+
+const overlaps = (a, b) => {
+  // Axis-aligned bounds of rotated boxes are enough to spot duplicates.
+  const bounds = (box) => {
+    const r = (box.rotation * Math.PI) / 180;
+    const xs = [0, box.width * Math.cos(r), -box.height * Math.sin(r), box.width * Math.cos(r) - box.height * Math.sin(r)].map((v) => box.left + v);
+    const ys = [0, box.width * Math.sin(r), box.height * Math.cos(r), box.width * Math.sin(r) + box.height * Math.cos(r)].map((v) => box.top + v);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  };
+  const [ax0, ay0, ax1, ay1] = bounds(a);
+  const [bx0, by0, bx1, by1] = bounds(b);
+  const cx = (ax0 + ax1) / 2;
+  const cy = (ay0 + ay1) / 2;
+  return cx >= bx0 && cx <= bx1 && cy >= by0 && cy <= by1;
+};
+
+/**
+ * @param {object} options
+ * @param {(item: object) => void} options.onPick - PDF text was clicked
+ * @param {() => object[]} [options.getImageLines] - lines found in images on the current page
+ * @param {(line: object) => void} [options.onPickImageLine]
+ * @param {(counts: { textItems: number, imageLines: number }) => void} [options.onDrawn]
+ */
+export function createExistingTextLayer({ stage, viewer, onPick, getImageLines = () => [], onPickImageLine, onDrawn }) {
   const layer = document.createElement('div');
   layer.className = 'existing-text-layer';
   layer.hidden = true;
@@ -101,25 +133,39 @@ export function createExistingTextLayer({ stage, viewer, onPick }) {
     if (my !== token) return;
 
     const items = editableItems(content);
-    layer.replaceChildren(
-      ...items.map((item) => {
-        const box = textItemBox(item, content.styles[item.fontName], viewport);
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'existing-text';
-        button.setAttribute('aria-label', `Edit text: ${item.str}`);
-        Object.assign(button.style, {
-          left: `${box.left}px`,
-          top: `${box.top}px`,
-          width: `${box.width}px`,
-          height: `${box.height}px`,
-          transform: box.rotation ? `rotate(${box.rotation}deg)` : '',
-        });
-        button.addEventListener('click', () => onPick(item));
-        return button;
-      }),
-    );
+    const itemBoxes = items.map((item) => textItemBox(item, content.styles[item.fontName], viewport));
+    const buttons = items.map((item, i) => outline(itemBoxes[i], `Edit text: ${item.str}`, () => onPick(item)));
+
+    // Lines found in images, unless real text already covers them (as in
+    // scanned pages with a text layer, which are edited through that).
+    const imageLines = getImageLines()
+      .map((line) => ({ line, box: textItemBox(itemForImageLine(line), { ascent: line.ascent, descent: line.descent }, viewport) }))
+      .filter(({ box }) => !itemBoxes.some((other) => overlaps(box, other)));
+    for (const { line, box } of imageLines) {
+      const button = outline(box, `Edit text in image: ${line.text}`, () => onPickImageLine?.(line));
+      button.classList.add('image-text');
+      buttons.push(button);
+    }
+
+    layer.replaceChildren(...buttons);
     layer.dataset.ready = 'true';
+    onDrawn?.({ textItems: items.length, imageLines: imageLines.length });
+  }
+
+  function outline(box, label, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'existing-text';
+    button.setAttribute('aria-label', label);
+    Object.assign(button.style, {
+      left: `${box.left}px`,
+      top: `${box.top}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+      transform: box.rotation ? `rotate(${box.rotation}deg)` : '',
+    });
+    button.addEventListener('click', onClick);
+    return button;
   }
 
   viewer.onViewportChange((viewport, page, pdfPage) => {
@@ -137,6 +183,11 @@ export function createExistingTextLayer({ stage, viewer, onPick }) {
     },
     get enabled() {
       return enabled;
+    },
+    /** Redraws, e.g. after text was found in images. */
+    refresh() {
+      layer.dataset.ready = 'false';
+      draw();
     },
   };
 }

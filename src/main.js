@@ -8,26 +8,24 @@ import {
   rotatePage,
   updateAnnotation,
 } from './model.js';
-import '@fontsource/tinos/400.css';
-import '@fontsource/tinos/400-italic.css';
-import '@fontsource/tinos/700.css';
-import '@fontsource/tinos/700-italic.css';
-import '@fontsource/cousine/400.css';
-import '@fontsource/cousine/400-italic.css';
-import '@fontsource/cousine/700.css';
-import '@fontsource/cousine/700-italic.css';
-import { inspectTextRegion } from './pdf/edit-text.js';
+import { imageDrawsOf, inspectTextRegion } from './pdf/edit-text.js';
+import { boxToPixels, estimateColors, imageAt, regionToImageBox, rgbToHex } from './pdf/image-text.js';
 import { buildPdf, outputFileName } from './pdf/export.js';
-import { loadHelveticaCharset } from './pdf/fonts.js';
 import { loadPdfFile } from './pdf/loader.js';
 import { createPreviewCache } from './pdf/preview.js';
 import { UserFacingError } from './pdf/validate.js';
 import { createStore } from './store.js';
-import { DEFAULT_FONT, MAX_FONT_SIZE, MIN_FONT_SIZE, countUnsupported, describeFont, fontName } from './text.js';
+import { DEFAULT_FONT, MAX_FONT_SIZE, MIN_FONT_SIZE, describeFont, fontName } from './text.js';
+import { normalizeText } from './text/layout.js';
 import { createAnnotationLayer } from './ui/annotations.js';
 import { downloadBytes } from './ui/download.js';
+import { loadFonts, textFonts } from './ui/fonts.js';
 import { createExistingTextLayer } from './ui/existing-text.js';
+import { createImageCleaner } from './ui/image-pixels.js';
 import { loadImageFile } from './ui/images.js';
+import { createInspectorUpdater } from './ui/inspector-state.js';
+import { hasTextImages } from './ui/ocr.js';
+import { createOcrPanel } from './ui/ocr-panel.js';
 import { measureTextMetrics } from './ui/text-metrics.js';
 import { createThumbnails } from './ui/thumbnails.js';
 import { showToast } from './ui/toast.js';
@@ -54,13 +52,14 @@ const store = createStore({
   images: new Map(),
 });
 
-// Measured once the annotation fonts have loaded; used when exporting text.
-const textMetrics = measureTextMetrics();
+// The fonts text is shown and saved in, and where each puts its baseline:
+// measured once they're registered, used when exporting text.
+const fontCatalog = loadFonts();
+const textMetrics = fontCatalog.then(() => measureTextMetrics());
 let measuredMetrics = null;
 textMetrics.then((metrics) => {
   measuredMetrics = metrics;
 });
-const helveticaCharset = loadHelveticaCharset();
 
 /**
  * Applies an edit to the page list and marks the document as changed.
@@ -76,8 +75,11 @@ function editPages(update, extra = {}) {
 
 const currentIndex = (state) => state.pages.findIndex((p) => p.id === state.currentPageId);
 
+// Edited copies of images whose text was changed, for the preview and the download.
+const imageCleaner = createImageCleaner();
+
 // Pages with edited text are shown from copies with the original removed.
-const previews = createPreviewCache({ getSource: (id) => store.get().sources.get(id) });
+const previews = createPreviewCache({ getSource: (id) => store.get().sources.get(id), cleanImage: imageCleaner.cleanImage });
 const getPdfPage = (page) => previews.getPage(page);
 store.subscribe((state, prev) => {
   if (state.pages !== prev.pages) previews.prune(new Set(state.pages.map((page) => page.id)));
@@ -218,16 +220,18 @@ async function download() {
       sources,
       images,
       textMetrics: await textMetrics,
+      cleanImage: imageCleaner.cleanImage,
+      fonts: await textFonts(),
     });
     downloadBytes(bytes, outputFileName(pages, sources));
     if (replacedCharacters > 0) {
       const count = replacedCharacters === 1 ? '1 character' : `${replacedCharacters} characters`;
-      showToast(`Downloaded. ${count} not supported by the built-in font ${replacedCharacters === 1 ? 'was' : 'were'} saved as “?”.`);
+      showToast(`Downloaded. ${count} that no available font has ${replacedCharacters === 1 ? 'was' : 'were'} saved as “?”.`);
     }
     // Edits made while the file was being built are still unsaved.
     store.set((state) => ({ dirty: state.pages === pages ? false : state.dirty }));
   } catch (error) {
-    console.error(error);
+    console.error('Export failed', error?.stack ?? error);
     showToast('Couldn\'t create the PDF. Your edits are still here; try again.', { type: 'error' });
   } finally {
     store.set({ exporting: false });
@@ -306,11 +310,21 @@ const restoreButton = $('btn-restore-text');
 const fontSizeInput = $('input-font-size');
 const colorInput = $('input-text-color');
 const textWarning = $('text-warning');
-let charset = null;
-helveticaCharset.then((set) => {
-  charset = set;
+let catalog = null;
+fontCatalog.then((loaded) => {
+  catalog = loaded;
   updateSelectionControls(store.get());
 });
+
+/** Characters of a text annotation that no font in its style has. */
+function unsupportedCharacters(annotation) {
+  if (!catalog) return 0;
+  let count = 0;
+  for (const ch of normalizeText(annotation.text)) {
+    if (ch !== '\n' && !catalog.covers(annotation.font, ch.codePointAt(0))) count += 1;
+  }
+  return count;
+}
 
 function selectedAnnotation(state) {
   if (!state.selectedAnnotationId) return null;
@@ -333,7 +347,7 @@ function updateSelectionControls(state) {
   $('selection-label').textContent = isReplacement ? 'Edited text' : isText ? 'Text' : 'Signature';
   textControls.hidden = !isText;
   restoreButton.hidden = !isReplacement;
-  textWarning.hidden = !isText || !charset || countUnsupported(annotation.text, charset) === 0;
+  textWarning.hidden = !isText || unsupportedCharacters(annotation) === 0;
   if (!isText) return;
   const font = describeFont(annotation.font);
   fontFamilyInput.value = font.family;
@@ -423,11 +437,63 @@ const viewer = createViewer({
   },
 });
 
+// ---------- Text in images ----------
+
+const sameBox = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+
+const ocrPanel = createOcrPanel({
+  store,
+  cleaner: imageCleaner,
+  currentPage,
+  getSource: (page) => store.get().sources.get(page.sourceId),
+  onFound: () => existingText.refresh(),
+});
+
+/** Lines found in the current page's images that haven't been edited yet. */
+function currentImageLines() {
+  const page = currentPage(store.get());
+  if (!page) return [];
+  const edited = page.annotations.map((a) => a.replaces?.image).filter(Boolean);
+  return ocrPanel.linesFor(page).filter(
+    (line) => !edited.some((e) => e.path.join('/') === line.path.join('/') && sameBox(e.box, line.box)),
+  );
+}
+
+/** The picture of a scanned page's text, under its invisible text layer. */
+async function findImageUnder(page, region) {
+  const source = store.get().sources.get(page.sourceId);
+  const draws = imageDrawsOf(source.pdflibDoc.getPage(page.sourceIndex));
+  const { origin, direction, up, length, size } = region;
+  const middle = [origin[0] + direction[0] * length / 2 + up[0] * 0.3 * size, origin[1] + direction[1] * length / 2 + up[1] * 0.3 * size];
+  const draw = imageAt(draws, middle);
+  if (!draw) return null;
+  const box = regionToImageBox(draw, region);
+  const core = regionToImageBox(draw, region, { padding: 0 });
+  const pixels = await imageCleaner.pixels(source, page.sourceIndex, draw);
+  const { ink } = estimateColors(pixels.data, pixels.width, pixels.height, boxToPixels(box, pixels.width, pixels.height));
+  return { path: draw.path, box, core, color: rgbToHex(ink) };
+}
+
+const autoReadPages = new Set();
+
 // Created before the annotation layer, so its outlines sit underneath.
 const existingText = createExistingTextLayer({
   stage: $('page-stage'),
   viewer,
   onPick: (item) => annotationLayer.editExisting(item),
+  getImageLines: currentImageLines,
+  onPickImageLine: (line) => annotationLayer.editImageText(line),
+  onDrawn: ({ textItems, imageLines }) => {
+    const page = currentPage(store.get());
+    const source = page && store.get().sources.get(page.sourceId);
+    if (!source || textItems || imageLines || autoReadPages.has(page.id) || ocrPanel.wasRead(page) || ocrPanel.isRunning()) return;
+    if (!hasTextImages(source, page.sourceIndex)) return;
+    // A scanned page: its text is part of an image. Read it right away, so
+    // it can be clicked and changed like any other text.
+    autoReadPages.add(page.id);
+    showToast('This page is a scan. Reading its text…');
+    ocrPanel.read();
+  },
 });
 
 const annotationLayer = createAnnotationLayer({
@@ -439,6 +505,7 @@ const annotationLayer = createAnnotationLayer({
   getTextDefaults: () => store.get().textDefaults,
   getTextMetrics: () => measuredMetrics,
   notify: (message) => showToast(message),
+  findImageUnder,
   // Existing text is looked up in the original file, the same content the
   // download starts from.
   inspectExistingText: (page, region) => {
@@ -451,6 +518,9 @@ const editTextButton = $('btn-edit-text');
 let editTextTipShown = false;
 editTextButton.addEventListener('click', () => store.set((state) => ({ editingText: !state.editingText })));
 store.subscribe((state, prev) => {
+  if (state.editingText !== prev.editingText || currentPage(state) !== currentPage(prev) || state.sources !== prev.sources) {
+    ocrPanel.update(state);
+  }
   if (state.editingText === prev.editingText) return;
   existingText.setEnabled(state.editingText);
   annotationLayer.setEditTextMode(state.editingText);
@@ -493,12 +563,15 @@ function updateChrome(state) {
   downloadButton.disabled = !hasPages || state.exporting;
   downloadButton.setAttribute('aria-busy', String(state.exporting));
   updatePageButtons(state);
+  updateInspector(state);
   // Same file the download will be named after: the first page's.
   const first = state.sources.get(state.pages[0]?.sourceId);
   document.title = first ? `${first.name} – PDF Editor` : 'PDF Editor';
 }
+const updateInspector = createInspectorUpdater({ currentPage, selectedAnnotation });
 store.subscribe(updateChrome);
 updateChrome(store.get());
+ocrPanel.update(store.get());
 
 // ---------- Keyboard ----------
 
