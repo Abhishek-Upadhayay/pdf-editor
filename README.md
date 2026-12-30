@@ -24,7 +24,7 @@ images), vanilla JavaScript and Vite. See [PLAN.md](PLAN.md) for the design.
 | Delete | **Delete page** (trash icon). The last page can't be deleted. |
 | Merge | **Add PDF**, or drop files onto an open document. Pages are added at the end. |
 | Edit existing text | Turn on **Edit text**, click any text in the PDF and type, in any language. The original characters are removed from the file, not covered up. **Restore original** undoes an edit. |
-| Edit text in images | With **Edit text** on, click **Find text in images**. The app reads the text in the page's images (OCR, on this device), then you click a line and type. The old words are painted out of the picture and the new ones are written as real, searchable text. Scanned pages that already have a text layer can be edited right away. |
+| Edit text in images | Turn on **Edit text** on a scanned page (or any page whose text is a picture): the app reads its text right away (OCR, on this device). Click a line and type. The old words are taken out of the picture and the new ones are written as real, searchable text. Each table cell is a line of its own, and pages scanned sideways (a landscape table on an upright page) are read the right way up. **Find text in images** reads the page again, for example after choosing languages. Scanned pages that already have a text layer are edited through it. |
 | Languages in images | 119 languages, such as Hindi, Marathi, Bengali, Tamil, Telugu, Urdu, Arabic, Chinese, Japanese, Russian and Spanish. Leave **Languages** on **Detect automatically**, or pick up to three. The choice is remembered. |
 | Add text | **Add text**, then type in any script: Hindi, Arabic, Chinese, and so on. Set font (Sans, Serif, Mono), bold, italic, size and color on the right. Double-click (or Enter) to edit again. |
 | Signature | **Add signature** and pick an image (PNG, JPEG, WebP, …). Drag the corner handle to resize. |
@@ -110,6 +110,13 @@ otherwise those tests are skipped.
     the page doesn't move, and a shared letterhead changes on one page only.
   - OCR finds the lines of a scanned page. After an edit, the old words'
     pixels are gone from the saved image, and the other lines are intact.
+  - On a phone scan of a dense, justified Hindi letter, nearly every line
+    is read exactly, as soon as **Edit text** is on. A line in the middle
+    of a paragraph can be changed: the new text has the old line's size
+    (within 5%) and baseline, and the lines above and below stay whole.
+  - On a table scanned sideways, every cell is its own line. A changed cell
+    is written running down the page like the rest, and the cell's borders
+    stay in the picture.
   - A scanned Hindi invoice is read with **Detect automatically** (as Hindi
     and English, digits included), and the edited line is saved as Hindi
     text exactly as typed.
@@ -178,9 +185,15 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   screen shows what the file will contain (`src/pdf/preview.js`).
 - **Reading text in images.** OCR uses Tesseract.js (`src/ui/ocr.js`). An
   image is decoded by drawing it alone with PDF.js, so every image format a
-  PDF can hold works (`src/ui/image-pixels.js`). With **Detect
-  automatically**, Tesseract first finds the scripts in the image, at two
-  sizes. The app then reads the image with up to three likely sets of
+  PDF can hold works (`src/ui/image-pixels.js`). Scans below 300 dpi are
+  enlarged to it, which reads small print better, and Tesseract analyses
+  the page's layout (columns, headings, tables) instead of reading it as
+  one block. Tesseract also says which way the text runs. A page whose text
+  is sideways or upside down is turned upright, if the middle of the page
+  reads better that way (`src/ocr/results.js`). Table rows come back as one
+  line; they're split into cells at rules seen in the picture and at wide
+  gaps. With **Detect automatically**, Tesseract first finds the scripts in
+  the image, at two sizes. The app then reads the image with up to three likely sets of
   languages and with English alone, and keeps the reading with the most
   confidently read text. Each set is a detected script's language (or one
   of yours, from your last choice or your browser's languages) together
@@ -188,9 +201,15 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   Tesseract right-to-left scripts first, then Latin, then others; in tests,
   that order kept digits and lines that other orders dropped
   (`src/ocr/languages.js`).
-- **Editing text in images.** To change a line, the app paints over it with
-  the surrounding colours, saves a new copy of the image, and draws that
-  copy instead of the original, which then leaves the file
+- **Editing text in images.** The new text's size comes from how far the
+  line's ink reaches above its baseline in the picture, measured column by
+  column. Tesseract's boxes can be loose, and on a tilted scan a long
+  line's box is taller than its letters. To take the old words out, the
+  app finds the ink that belongs to the line: pieces mostly inside its box.
+  Those are replaced with paper picked from around them, grain and all. The
+  tops and tails of the lines above and below, and rules such as table
+  borders, stay. Then it saves a new copy of the image and draws that copy
+  instead of the original, which then leaves the file
   (`src/pdf/image-text.js`).
 - **Deleted pages are really gone.** pdf-lib's `copyPages` follows links and
   annotation back-references, so it can copy pages you deleted into the
@@ -223,15 +242,20 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   - vertical text (some Chinese, Japanese and Korean documents)
   - fonts with encodings the editor can't read yet
 - Text in images:
-  - OCR reads printed text, not handwriting, and horizontal lines only.
-    Blurry or tiny text may not be found.
+  - OCR reads printed text, not handwriting or stamps. Blurry or tiny text
+    may not be found, and some words come out wrong; you can correct them
+    when you edit the line. Vertical writing (top to bottom, as in some
+    Chinese and Japanese) isn't read.
   - **Detect automatically** reads each image up to four times, so it's
-    slower than choosing the languages. On short or unusual text it can
-    pick the wrong language; choosing the languages fixes that.
+    slower than choosing the languages: a full page takes 10 to 20 seconds
+    in a fast browser. On short or unusual text it can pick the wrong
+    language; choosing the languages fixes that.
+  - The new text is in Noto or the standard fonts, not the scan's own font,
+    and with normal spacing, so a changed line of a justified paragraph no
+    longer reaches the right margin.
   - At most three languages are read at a time.
-  - The old words are painted over with the colours around them. On plain
-    paper or flat colour that's invisible; on a busy photo it leaves a
-    smooth patch.
+  - On plain paper, taking out the old words leaves no trace. On a photo
+    or a pattern, a patch can show.
   - The edited image is saved again (as JPEG at 92% quality if it was a
     JPEG, otherwise as PNG), so the file can get somewhat larger.
   - Images drawn at an angle, and images over 40 megapixels, aren't read.

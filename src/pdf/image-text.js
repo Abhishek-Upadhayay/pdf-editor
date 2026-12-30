@@ -220,10 +220,220 @@ export function fillFromSurroundings(pixels, width, height, rect, { band = 3 } =
   }
 }
 
+/** A small seeded random number generator (mulberry32), so edits repeat exactly. */
+function randomFrom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The value below which `fraction` of a histogram's samples fall. */
+function percentile(histogram, total, fraction) {
+  let seen = 0;
+  for (let value = 0; value < histogram.length; value++) {
+    seen += histogram[value];
+    if (seen >= fraction * total) return value;
+  }
+  return histogram.length - 1;
+}
+
+/**
+ * Takes a line of text out of a picture. Inside `rect`, the ink that
+ * belongs to the text in `core` is painted over with paper taken from around
+ * it. Ink that only reaches into `rect` stays: the tops and tails of the
+ * lines above and below in a dense paragraph, and rules such as table
+ * borders and underlines. The paper keeps its grain, so the patch doesn't
+ * show. Where there's no clear ink (text on a photo, say), the rectangle is
+ * filled from its surroundings instead (fillFromSurroundings).
+ * @param {Uint8ClampedArray} pixels - RGBA, modified in place
+ * @param {number} width
+ * @param {number} height
+ * @param {number[]} rect - pixel rectangle [x0, y0, x1, y1] to clean
+ * @param {number[]} [core] - the text's own box, without padding
+ */
+export function eraseText(pixels, width, height, rect, core = rect) {
+  const [x0, y0, x1, y1] = rect;
+  if (x1 <= x0 || y1 <= y0) return;
+  // The text's height: the short side of its box (lines can run sideways).
+  const size = Math.max(1, Math.min(core[2] - core[0], core[3] - core[1]));
+  // Examined: the rectangle and a margin around it, to see where ink goes on.
+  const margin = Math.max(3, Math.round(size / 2));
+  const ex0 = Math.max(0, x0 - margin);
+  const ey0 = Math.max(0, y0 - margin);
+  const ex1 = Math.min(width, x1 + margin);
+  const ey1 = Math.min(height, y1 + margin);
+  const ew = ex1 - ex0;
+  const eh = ey1 - ey0;
+  const n = ew * eh;
+  const at = (k) => ((ey0 + Math.floor(k / ew)) * width + ex0 + (k % ew)) * 4;
+  const inBox = (box, k) => {
+    const x = ex0 + (k % ew);
+    const y = ey0 + Math.floor(k / ew);
+    return x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
+  };
+
+  const lum = new Uint8Array(n);
+  const inside = new Uint32Array(256);
+  const around = new Uint32Array(256);
+  let insideCount = 0;
+  let aroundCount = 0;
+  for (let k = 0; k < n; k++) {
+    const i = at(k);
+    const value = pixels[i + 3] < 128 ? 255 : Math.round(0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]);
+    lum[k] = value;
+    if (inBox(rect, k)) {
+      inside[value] += 1;
+      insideCount += 1;
+    } else {
+      around[value] += 1;
+      aroundCount += 1;
+    }
+  }
+  // Paper is what mostly surrounds the text; ink is the far end inside.
+  const paper = aroundCount ? percentile(around, aroundCount, 0.5) : percentile(inside, insideCount, 0.8);
+  const darkest = percentile(inside, insideCount, 0.02);
+  const lightest = percentile(inside, insideCount, 0.98);
+  const darkInk = paper - darkest >= lightest - paper;
+  const contrast = darkInk ? paper - darkest : lightest - paper;
+  if (contrast < 40) {
+    fillFromSurroundings(pixels, width, height, rect);
+    return;
+  }
+  const inkiness = (k) => (darkInk ? paper - lum[k] : lum[k] - paper);
+  const isInk = (k) => inkiness(k) > contrast / 2;
+
+  // Pieces of ink (8-connected), and how much of each lies in the text's box.
+  // A piece that runs on past the examined area belongs to something
+  // bigger: a neighbouring line its letters touch, say.
+  const open = [ex0 > 0, ey0 > 0, ex1 < width, ey1 < height]; // left, top, right, bottom
+  const label = new Int32Array(n).fill(-1);
+  const pieces = [];
+  const stack = [];
+  for (let start = 0; start < n; start++) {
+    if (label[start] !== -1 || !isInk(start)) continue;
+    const piece = { count: 0, inCore: 0, runsOn: false };
+    label[start] = pieces.length;
+    pieces.push(piece);
+    stack.push(start);
+    while (stack.length) {
+      const k = stack.pop();
+      const x = k % ew;
+      const y = (k - x) / ew;
+      piece.count += 1;
+      if (inBox(core, k)) piece.inCore += 1;
+      if ((x === 0 && open[0]) || (y === 0 && open[1]) || (x === ew - 1 && open[2]) || (y === eh - 1 && open[3])) piece.runsOn = true;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= eh) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= ew) continue;
+          const m = ny * ew + nx;
+          if (label[m] === -1 && isInk(m)) {
+            label[m] = label[k];
+            stack.push(m);
+          }
+        }
+      }
+    }
+  }
+  // Rules stay, whatever touches them: ink in a run across the line longer
+  // than the text is tall (a column border), or in a long run along it
+  // outside the text's band (an underline, a row border).
+  const rule = new Uint8Array(n);
+  const acrossX = core[2] - core[0] < core[3] - core[1]; // sideways text: lines run down the image
+  const tall = 1.3 * size;
+  const long = 2.5 * size;
+  const outsideBand = (x, y) => (acrossX ? x < core[0] - ex0 || x >= core[2] - ex0 : y < core[1] - ey0 || y >= core[3] - ey0);
+  const markRuns = (byRow, minimum, where) => {
+    const [outer, inner] = byRow ? [eh, ew] : [ew, eh];
+    for (let a = 0; a < outer; a++) {
+      let start = -1;
+      for (let b = 0; b <= inner; b++) {
+        const k = byRow ? a * ew + b : b * ew + a;
+        if (b < inner && isInk(k)) {
+          if (start < 0) start = b;
+          continue;
+        }
+        if (start >= 0 && b - start >= minimum) {
+          for (let c = start; c < b; c++) {
+            const m = byRow ? a * ew + c : c * ew + a;
+            const [x, y] = [m % ew, Math.floor(m / ew)];
+            if (!where || where(x, y)) rule[m] = 1;
+          }
+        }
+        start = -1;
+      }
+    }
+  };
+  markRuns(acrossX, tall, null); // across the line: rows for sideways text, columns otherwise
+  markRuns(!acrossX, long, outsideBand);
+
+  // Erased: whole pieces that are mostly the text's; of pieces that run on,
+  // only what's inside the text's box.
+  const WHOLE = 1;
+  const INSIDE = 2;
+  const erase = pieces.map((piece) => {
+    if (piece.inCore === 0) return 0;
+    if (piece.runsOn) return INSIDE;
+    return piece.inCore >= piece.count / 2 ? WHOLE : 0;
+  });
+  const erased = (k) => label[k] >= 0 && !rule[k] && (erase[label[k]] === WHOLE || (erase[label[k]] === INSIDE && inBox(core, k)));
+
+  // What to paint: the text's ink, and the soft edge around it.
+  const mask = new Uint8Array(n);
+  const reach = Math.max(1, Math.round(size * 0.06));
+  for (let k = 0; k < n; k++) {
+    if (!erased(k)) continue;
+    const x = k % ew;
+    const y = (k - x) / ew;
+    for (let dy = -reach; dy <= reach; dy++) {
+      const ny = y + dy;
+      if (ny < 0 || ny >= eh) continue;
+      for (let dx = -reach; dx <= reach; dx++) {
+        const nx = x + dx;
+        if (nx < 0 || nx >= ew) continue;
+        const m = ny * ew + nx;
+        if (label[m] >= 0 ? erased(m) : inkiness(m) > contrast * 0.12) mask[m] = 1;
+      }
+    }
+  }
+
+  // Paper to paint with, in slices along the line, so that a tint or shadow
+  // across the page carries on through the patch.
+  const alongX = x1 - x0 >= y1 - y0;
+  const slice = Math.max(4, size);
+  const slices = [];
+  for (let k = 0; k < n; k++) {
+    if (mask[k] || label[k] >= 0 || inkiness(k) > contrast * 0.1) continue;
+    const s = Math.floor((alongX ? k % ew : Math.floor(k / ew)) / slice);
+    (slices[s] ??= []).push(at(k));
+  }
+  const random = randomFrom(x0 * 73856093 ^ y0 * 19349663 ^ x1 * 83492791 ^ y1);
+  for (let k = 0; k < n; k++) {
+    if (!mask[k]) continue;
+    const s = Math.floor((alongX ? k % ew : Math.floor(k / ew)) / slice);
+    let source = null;
+    for (let d = 0; !source && d <= slices.length; d++) source = slices[s - d]?.length ? slices[s - d] : slices[s + d]?.length ? slices[s + d] : null;
+    const i = at(k);
+    if (!source) {
+      pixels.fill(255, i, i + 4);
+      continue;
+    }
+    const from = source[Math.floor(random() * source.length)];
+    for (let channel = 0; channel < 4; channel++) pixels[i + channel] = pixels[from + channel];
+  }
+}
+
 /**
  * The background and text colours inside a rectangle: the background is the
  * typical colour around it, the text the average of the pixels that differ
- * most from that.
+ * most from that (the cores of the strokes, not their blurred edges).
  * @returns {{ background: number[], ink: number[] }} RGB, 0–255
  */
 export function estimateColors(pixels, width, height, rect) {
@@ -241,7 +451,7 @@ export function estimateColors(pixels, width, height, rect) {
     }
   }
   inside.sort((p, q) => q.distance - p.distance);
-  const strongest = inside.slice(0, Math.max(1, Math.floor(inside.length * 0.15)));
+  const strongest = inside.slice(0, Math.max(1, Math.floor(inside.length * 0.06)));
   const ink = [0, 1, 2].map((c) => Math.round(strongest.reduce((n, p) => n + (p?.rgb[c] ?? 0), 0) / strongest.length));
   return { background, ink };
 }
@@ -292,10 +502,129 @@ export const rgbToHex = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).p
 // ---------- OCR results ----------
 
 const HAS_TALL_LETTERS = /[A-Z0-9bdfhklt!?'"/\\()[\]{}|#$%&@]/;
+const NO_BASELINE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Yi}]/u;
 
 /** Guessed ink extents (em) for Latin text, when the real ones are unknown. */
 function guessInk(text) {
   return { top: HAS_TALL_LETTERS.test(text) ? 0.72 : 0.53, bottom: /[gjpqy,;]/.test(text) ? -0.21 : 0, left: 0 };
+}
+
+/**
+ * Whether a rule (such as a table's column border) crosses a rectangle of
+ * the turned image from top to bottom: some column in it is dark for
+ * nearly its whole height. Letters never are; their strokes are shorter
+ * than the line they sit in.
+ * @param {ImageData} pixels - the image as decoded
+ * @param {ReturnType<typeof screenOrientation>} orientation
+ * @param {number[]} rect - [x0, y0, x1, y1] in turned pixels
+ */
+export function hasRule(pixels, orientation, [x0, y0, x1, y1]) {
+  const { data, width, height } = pixels;
+  const top = Math.floor(y0);
+  const bottom = Math.ceil(y1);
+  if (bottom - top < 4 || x1 <= x0) return false;
+  const lum = (x, y) => {
+    const [col, row] = orientation.fromTurned(x + 0.5, y + 0.5).map(Math.floor);
+    if (col < 0 || row < 0 || col >= width || row >= height) return 255;
+    const i = (row * width + col) * 4;
+    return data[i + 3] < 128 ? 255 : 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  };
+  const columns = [];
+  const samples = [];
+  for (let x = Math.floor(x0); x < Math.ceil(x1); x++) {
+    const column = [];
+    for (let y = top; y < bottom; y++) column.push(lum(x, y));
+    columns.push(column);
+    samples.push(...column);
+  }
+  // A gap between words is mostly paper, with at most a thin rule in it.
+  samples.sort((a, b) => a - b);
+  const paper = samples[Math.floor(samples.length * 0.75)];
+  return columns.some((column) => column.filter((value) => value < paper - 60).length >= 0.85 * column.length);
+}
+
+/** The baseline's height at x, from Tesseract's two-point baseline. */
+function baselineAt(baseline) {
+  const slope = baseline.x1 !== baseline.x0 ? (baseline.y1 - baseline.y0) / (baseline.x1 - baseline.x0) : 0;
+  return (x) => baseline.y0 + slope * (x - baseline.x0);
+}
+
+/**
+ * How far a line's box reaches above and below its baseline, measured
+ * along the baseline. On a tilted scan, the upright box of a long line is
+ * taller than its letters by the tilt; this takes that out.
+ * @returns {{ top: number, bottom: number }} turned pixels above the baseline
+ */
+export function straightExtents(bbox, baseline) {
+  const baseAt = baselineAt(baseline);
+  const ends = [baseAt(bbox.x0), baseAt(bbox.x1)];
+  return { top: Math.min(...ends) - bbox.y0, bottom: Math.max(...ends) - bbox.y1 };
+}
+
+/**
+ * How far a line's ink reaches above and below its baseline, measured in
+ * the picture: column by column against the sloped baseline, within the
+ * line's straightened box (see straightExtents). Tesseract's boxes can be a
+ * few pixels loose; this finds where the ink really stops. Table rules and
+ * the neighbouring lines outside the line's band don't count.
+ * @param {ImageData} pixels - the image as decoded
+ * @param {ReturnType<typeof screenOrientation>} orientation
+ * @param {{ x0: number, y0: number, x1: number, y1: number }} bbox - turned pixels
+ * @param {{ x0: number, y0: number, x1: number, y1: number }} baseline - turned pixels
+ * @returns {{ top: number, bottom: number } | null} turned pixels above the
+ *   baseline (bottom is negative below it); null where there's no clear ink
+ */
+export function measureInk(pixels, orientation, bbox, baseline) {
+  const { data, width, height } = pixels;
+  const baseAt = baselineAt(baseline);
+  const band = straightExtents(bbox, baseline);
+  const columns = [];
+  const histogram = new Uint32Array(256);
+  let count = 0;
+  for (let x = Math.floor(bbox.x0); x < Math.ceil(bbox.x1); x++) {
+    const column = [];
+    const from = Math.max(Math.floor(bbox.y0), Math.floor(baseAt(x + 0.5) - band.top));
+    const to = Math.min(Math.ceil(bbox.y1), Math.ceil(baseAt(x + 0.5) - band.bottom));
+    for (let y = from; y < to; y++) {
+      const [col, row] = orientation.fromTurned(x + 0.5, y + 0.5).map(Math.floor);
+      if (col < 0 || row < 0 || col >= width || row >= height) continue;
+      const i = (row * width + col) * 4;
+      const value = data[i + 3] < 128 ? 255 : Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+      histogram[value] += 1;
+      count += 1;
+      column.push(baseAt(x + 0.5) - (y + 0.5), value);
+    }
+    columns.push(column);
+  }
+  if (count < 16) return null;
+  const paper = percentile(histogram, count, 0.5);
+  const darkest = percentile(histogram, count, 0.02);
+  const lightest = percentile(histogram, count, 0.98);
+  const darkInk = paper - darkest >= lightest - paper;
+  const contrast = darkInk ? paper - darkest : lightest - paper;
+  if (contrast < 40) return null;
+  // Per column, the highest and lowest ink. The extent is set by the few
+  // columns with accents, dots or tails, as in the font's own extents (see
+  // text/layout.js inkExtents); one lone column could be a speck of dust.
+  const tops = [];
+  const bottoms = [];
+  for (const column of columns) {
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (let k = 0; k < column.length; k += 2) {
+      if ((darkInk ? paper - column[k + 1] : column[k + 1] - paper) <= contrast / 2) continue;
+      top = Math.max(top, column[k]);
+      bottom = Math.min(bottom, column[k]);
+    }
+    if (top >= bottom) {
+      tops.push(top);
+      bottoms.push(bottom);
+    }
+  }
+  if (tops.length < 3) return null;
+  tops.sort((a, b) => b - a);
+  bottoms.sort((a, b) => a - b);
+  return { top: tops[1], bottom: bottoms[1] };
 }
 
 /**
@@ -311,25 +640,32 @@ function guessInk(text) {
  * @param {object} draw - the image draw (see text-layout.js)
  * @param {ReturnType<typeof screenOrientation>} orientation
  * @param {{ top: number, bottom: number, left: number } | null} [ink] - em
+ * @param {{ top: number, bottom: number } | null} [measured] - the line's ink
+ *   above and below its baseline in the picture (measureInk); else the box
  */
-export function lineFromOcr(line, draw, orientation, ink = null) {
+export function lineFromOcr(line, draw, orientation, ink = null, measured = null) {
   const text = line.text.replace(/\s+/g, ' ').trim();
   const { bbox, baseline } = line;
   const extents = ink && ink.top > ink.bottom ? ink : guessInk(text);
   const toUser = (x, y) => pixelToUser(draw, ...orientation.fromTurned(x, y));
 
   // Baseline at the left and right edges of the box, in turned pixels.
-  const slope = baseline.x1 !== baseline.x0 ? (baseline.y1 - baseline.y0) / (baseline.x1 - baseline.x0) : 0;
-  const baseAt = (x) => baseline.y0 + slope * (x - baseline.x0);
+  const baseAt = baselineAt(baseline);
 
-  // Font size in turned pixels, from the height above the baseline and
-  // from the full height of the ink.
-  const fromTop = Math.max(1, baseAt(bbox.x0) - bbox.y0) / Math.max(0.05, extents.top);
-  const fromFull = Math.max(1, bbox.y1 - bbox.y0) / Math.max(0.05, extents.top - extents.bottom);
-  const agree = Math.abs(fromTop - fromFull) <= 0.06 * fromFull;
-  const sizePx = agree ? fromTop : fromFull;
-  // Where the baseline is: Tesseract's when the sizes agree, else from the ink.
-  const baseOffset = agree ? 0 : bbox.y1 + extents.bottom * sizePx - baseAt(bbox.x0);
+  // Font size in turned pixels, from the height of the ink above the
+  // baseline and from its full height.
+  const { top: inkTop, bottom: inkBottom } = measured ?? straightExtents(bbox, baseline);
+  const fromTop = Math.max(1, inkTop) / Math.max(0.05, extents.top);
+  const fromFull = Math.max(1, inkTop - inkBottom) / Math.max(0.05, extents.top - extents.bottom);
+  // Tesseract's baseline is reliable for scripts that have one, and the
+  // height above it is the surest measure: small marks below the line
+  // (Indic vowel signs, commas) are often too faint to show in a scan.
+  // Chinese, Japanese and Korean have no baseline, so there the whole ink
+  // decides, and so it does where the two measures are far apart.
+  const noBaseline = NO_BASELINE.test(text);
+  const byBaseline = !noBaseline && fromTop >= 0.75 * fromFull && fromTop <= 1.33 * fromFull;
+  const sizePx = byBaseline ? fromTop : fromFull;
+  const baseOffset = byBaseline ? 0 : extents.bottom * sizePx - inkBottom;
   const baseY = (x) => baseAt(x) + baseOffset;
   // The first glyph's ink starts a little after its origin.
   const originX = bbox.x0 - extents.left * sizePx;
@@ -353,6 +689,7 @@ export function lineFromOcr(line, draw, orientation, ink = null) {
     ascent: extents.top,
     descent: extents.bottom,
     box: boxFromPixelPoints(draw, corners, padding),
+    core: boxFromPixelPoints(draw, corners, 0),
     path: draw.path,
   };
 }

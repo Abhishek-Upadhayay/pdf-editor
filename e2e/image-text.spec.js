@@ -24,8 +24,8 @@ async function open(page, file, pageCount = 1) {
 
 const imageLine = (page, text) => page.getByRole('button', { name: `Edit text in image: ${text}`, exact: true });
 
-async function findTextInImages(page) {
-  await page.getByRole('button', { name: 'Find text in images' }).click();
+/** Scanned pages are read as soon as Edit text is on. */
+async function waitForImageText(page) {
   await expect(page.locator('.existing-text.image-text').first()).toBeVisible({ timeout: 60_000 });
 }
 
@@ -45,9 +45,10 @@ test('reads text in a scanned page and changes it in the picture', async ({ page
   const errors = trackErrors(page);
   await open(page, files.scan);
   await startEditingText(page);
-  await expect(page.locator('.toast').last()).toContainText('The text on this page is part of an image');
+  // No button to press: a scanned page is read right away.
+  await expect(page.locator('.toast', { hasText: 'This page is a scan. Reading its text' })).toBeVisible();
 
-  await findTextInImages(page);
+  await waitForImageText(page);
   for (const { text } of SCAN_LINES) await expect(imageLine(page, text)).toBeVisible();
 
   await imageLine(page, 'Total due: 1,250.00').click();
@@ -92,7 +93,7 @@ test('edits a scanned page with a text layer without running OCR', async ({ page
 test('restoring an edit puts the original picture back', async ({ page }) => {
   await open(page, files.scan);
   await startEditingText(page);
-  await findTextInImages(page);
+  await waitForImageText(page);
   await imageLine(page, 'INVOICE 2024-117').click();
   await page.keyboard.type(' (copy)');
   await page.keyboard.press('Escape');

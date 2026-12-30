@@ -71,8 +71,8 @@ test('reading text in images (OCR) runs on this device too', async ({ page, base
   await page.goto('/');
   await openPdf(page, await files.scan());
   await waitForThumbnails(page, 1);
+  // A scanned page is read as soon as Edit text is on.
   await startEditingText(page);
-  await page.getByRole('button', { name: 'Find text in images' }).click();
   const line = page.getByRole('button', { name: 'Edit text in image: Total due: 1,250.00' });
   await expect(line).toBeVisible({ timeout: 60_000 });
   await line.click();

@@ -363,7 +363,7 @@ export function createAnnotationLayer({
           region,
           font: DEFAULT_FONT,
           color: image.color,
-          replaces: { region, text: item.str, image: { path: image.path, box: image.box } },
+          replaces: { region, text: item.str, image: { path: image.path, box: image.box, core: image.core } },
         });
         return;
       }
@@ -380,7 +380,7 @@ export function createAnnotationLayer({
       region: line.region,
       font: DEFAULT_FONT,
       color: line.color,
-      replaces: { text: line.text, image: { path: line.path, box: line.box } },
+      replaces: { text: line.text, image: { path: line.path, box: line.box, core: line.core } },
     });
   }
 

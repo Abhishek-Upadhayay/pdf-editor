@@ -468,12 +468,13 @@ async function findImageUnder(page, region) {
   const draw = imageAt(draws, middle);
   if (!draw) return null;
   const box = regionToImageBox(draw, region);
+  const core = regionToImageBox(draw, region, { padding: 0 });
   const pixels = await imageCleaner.pixels(source, page.sourceIndex, draw);
   const { ink } = estimateColors(pixels.data, pixels.width, pixels.height, boxToPixels(box, pixels.width, pixels.height));
-  return { path: draw.path, box, color: rgbToHex(ink) };
+  return { path: draw.path, box, core, color: rgbToHex(ink) };
 }
 
-const hintedPages = new Set();
+const autoReadPages = new Set();
 
 // Created before the annotation layer, so its outlines sit underneath.
 const existingText = createExistingTextLayer({
@@ -485,10 +486,13 @@ const existingText = createExistingTextLayer({
   onDrawn: ({ textItems, imageLines }) => {
     const page = currentPage(store.get());
     const source = page && store.get().sources.get(page.sourceId);
-    if (!source || textItems || imageLines || hintedPages.has(page.id) || ocrPanel.wasRead(page)) return;
+    if (!source || textItems || imageLines || autoReadPages.has(page.id) || ocrPanel.wasRead(page) || ocrPanel.isRunning()) return;
     if (!hasTextImages(source, page.sourceIndex)) return;
-    hintedPages.add(page.id);
-    showToast('The text on this page is part of an image. Click Find text in images to make it editable.');
+    // A scanned page: its text is part of an image. Read it right away, so
+    // it can be clicked and changed like any other text.
+    autoReadPages.add(page.id);
+    showToast('This page is a scan. Reading its text…');
+    ocrPanel.read();
   },
 });
 

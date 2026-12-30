@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   boxToPixels,
+  eraseText,
   estimateColors,
   fillFromSurroundings,
+  hasRule,
   imageAt,
   isTextImageCandidate,
   lineFromOcr,
+  measureInk,
   pixelToUser,
   regionToImageBox,
   screenOrientation,
+  straightExtents,
   userToPixel,
 } from '../src/pdf/image-text.js';
 
@@ -125,6 +129,127 @@ describe('fillFromSurroundings', () => {
   });
 });
 
+/** Paper with grain: a repeatable pattern a few levels either side of 240. */
+function grainyPaper(w, h) {
+  const pixels = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const v = 240 + ((i * 7919) % 13) - 6;
+    pixels.set([v, v, v - 4, 255], i * 4);
+  }
+  return pixels;
+}
+const lightness = (pixels, w, x, y) => at(pixels, w, x, y)[0];
+const darkestIn = (pixels, w, [x0, y0, x1, y1]) => {
+  let min = 255;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) min = Math.min(min, lightness(pixels, w, x, y));
+  return min;
+};
+
+describe('eraseText', () => {
+  // Three lines of "text" 20 px tall, 24 px apart, as in a dense paragraph:
+  // the middle line's box reaches into the tails of the line above and the
+  // tops of the line below.
+  const w = 120;
+  const h = 90;
+  const ink = [25, 25, 25];
+  function paragraph() {
+    const pixels = grainyPaper(w, h);
+    for (const top of [10, 34, 58]) {
+      for (let x = 10; x < 110; x += 12) paint(pixels, w, [x, top, x + 8, top + 18], ink);
+    }
+    paint(pixels, w, [30, 28, 33, 34], ink); // a tail from the line above, reaching down
+    paint(pixels, w, [70, 54, 73, 58], ink); // a mark on the line below, reaching up
+    return pixels;
+  }
+  const core = [10, 34, 110, 52];
+  const rect = [7, 30, 113, 56]; // the core with padding
+
+  it('takes out the line, and only the line', () => {
+    const pixels = paragraph();
+    eraseText(pixels, w, h, rect, core);
+    expect(darkestIn(pixels, w, core)).toBeGreaterThan(200);
+    // The neighbours, including the parts inside the padded box, stay.
+    expect(darkestIn(pixels, w, [30, 28, 33, 34])).toBe(25);
+    expect(darkestIn(pixels, w, [70, 54, 73, 58])).toBe(25);
+    expect(darkestIn(pixels, w, [10, 10, 110, 28])).toBe(25);
+    expect(darkestIn(pixels, w, [10, 58, 110, 76])).toBe(25);
+  });
+
+  it('paints with the paper around it, grain and all', () => {
+    const pixels = paragraph();
+    eraseText(pixels, w, h, rect, core);
+    const values = [];
+    for (let y = core[1]; y < core[3]; y++) for (let x = core[0]; x < core[2]; x++) values.push(lightness(pixels, w, x, y));
+    expect(Math.min(...values)).toBeGreaterThanOrEqual(234);
+    expect(Math.max(...values)).toBeLessThanOrEqual(246);
+    expect(new Set(values).size).toBeGreaterThan(5); // not one flat colour
+  });
+
+  it('keeps rules that pass through, such as table borders and underlines', () => {
+    const pixels = paragraph();
+    paint(pixels, w, [5, 53, 115, 55], ink); // an underline across the box
+    paint(pixels, w, [55, 0, 57, h], ink); // a column border, between two letters
+    eraseText(pixels, w, h, rect, core);
+    expect(darkestIn(pixels, w, [12, 53, 108, 55])).toBe(25);
+    for (let y = 0; y < h; y++) expect(lightness(pixels, w, 55, y)).toBe(25);
+    expect(darkestIn(pixels, w, [10, 34, 54, 52])).toBeGreaterThan(200);
+    expect(darkestIn(pixels, w, [58, 34, 110, 52])).toBeGreaterThan(200);
+  });
+
+  it('erases light text on a dark background too', () => {
+    const pixels = image(60, 30, [30, 40, 90]);
+    paint(pixels, 60, [15, 10, 45, 20], [250, 250, 250]);
+    eraseText(pixels, 60, 30, [12, 8, 48, 22], [15, 10, 45, 20]);
+    for (let y = 10; y < 20; y++) for (let x = 15; x < 45; x++) expect(at(pixels, 60, x, y)).toEqual([30, 40, 90]);
+  });
+});
+
+describe('measuring ink', () => {
+  const upright = { fromTurned: (x, y) => [x, y] };
+  // Letters from 20 px above the baseline (y = 60) to 5 below.
+  function line() {
+    const pixels = grainyPaper(100, 100);
+    for (let x = 10; x < 90; x += 10) paint(pixels, 100, [x, 45, x + 6, 60], [20, 20, 20]); // bodies
+    paint(pixels, 100, [22, 40, 26, 45], [20, 20, 20]); // an accent
+    paint(pixels, 100, [52, 40, 56, 45], [20, 20, 20]);
+    paint(pixels, 100, [70, 60, 74, 65], [20, 20, 20]); // a tail
+    paint(pixels, 100, [72, 60, 76, 65], [20, 20, 20]);
+    return { data: pixels, width: 100, height: 100 };
+  }
+  const baseline = { x0: 10, y0: 60, x1: 90, y1: 60 };
+
+  it('finds where the ink stops, inside a loose box', () => {
+    const measured = measureInk(line(), upright, { x0: 10, y0: 36, x1: 90, y1: 70 }, baseline);
+    expect(measured.top).toBeCloseTo(19.5, 0);
+    expect(measured.bottom).toBeCloseTo(-4.5, 0);
+  });
+
+  it('ignores a lone speck', () => {
+    const pixels = line();
+    paint(pixels.data, 100, [40, 37, 41, 38], [20, 20, 20]);
+    expect(measureInk(pixels, upright, { x0: 10, y0: 36, x1: 90, y1: 70 }, baseline).top).toBeCloseTo(19.5, 0);
+  });
+
+  it('has nothing to say about blank paper', () => {
+    expect(measureInk({ data: grainyPaper(100, 100), width: 100, height: 100 }, upright, { x0: 10, y0: 36, x1: 90, y1: 70 }, baseline)).toBe(null);
+  });
+
+  it('straightens the box of a tilted line', () => {
+    // The baseline drops 10 px over the line; the box is 10 px taller than the letters.
+    expect(straightExtents({ x0: 0, y0: 30, x1: 200, y1: 75 }, { x0: 0, y0: 60, x1: 200, y1: 70 })).toEqual({ top: 30, bottom: -5 });
+    expect(straightExtents({ x0: 0, y0: 30, x1: 200, y1: 75 }, { x0: 0, y0: 70, x1: 200, y1: 60 })).toEqual({ top: 30, bottom: -5 });
+  });
+
+  it('tells a rule from the gap between words', () => {
+    const pixels = { data: grainyPaper(100, 60), width: 100, height: 60 };
+    paint(pixels.data, 100, [50, 0, 52, 60], [30, 30, 30]); // a column border
+    paint(pixels.data, 100, [20, 18, 24, 40], [30, 30, 30]); // a letter's stem
+    expect(hasRule(pixels, upright, [40, 10, 60, 50])).toBe(true);
+    expect(hasRule(pixels, upright, [60, 10, 80, 50])).toBe(false);
+    expect(hasRule(pixels, upright, [15, 10, 30, 50])).toBe(false);
+  });
+});
+
 describe('estimateColors', () => {
   it('tells the text colour from the paper', () => {
     const pixels = image(60, 30, [250, 248, 240]);
@@ -182,6 +307,35 @@ describe('lineFromOcr', () => {
     // The origin is one left side bearing before the first ink.
     close(line.region.origin, [99, 692]);
     expect(line.ascent).toBe(0.95);
+  });
+
+  it('sizes text by the ink it measured, when the box is loose', () => {
+    const draw = fullPage(612, 792);
+    // Tesseract's box starts 6 px above the ink; the ink is 19 px tall.
+    const line = lineFromOcr(
+      { text: 'हिन्दी', bbox: { x0: 100, y0: 75, x1: 200, y1: 100 }, baseline: { x0: 100, y0: 100, x1: 200, y1: 100 } },
+      draw,
+      screenOrientation(draw, 0),
+      { top: 0.95, bottom: 0, left: 0 },
+      { top: 19, bottom: 0 },
+    );
+    expect(line.region.size).toBeCloseTo(20);
+    // The whole box is still cleaned; the text's own box is kept apart.
+    expect(boxToPixels(line.core, 612, 792)).toEqual([100, 75, 200, 100]);
+  });
+
+  it('trusts the baseline when marks below the line are too faint to measure', () => {
+    const draw = fullPage(612, 792);
+    // The font says ink reaches 0.27 em below the baseline; the scan shows 0.1.
+    const line = lineFromOcr(
+      { text: 'सहायक अध्यापक', bbox: { x0: 100, y0: 82, x1: 300, y1: 102 }, baseline: { x0: 100, y0: 100, x1: 300, y1: 100 } },
+      draw,
+      screenOrientation(draw, 0),
+      { top: 0.9, bottom: -0.27, left: 0 },
+      { top: 18, bottom: -2 },
+    );
+    expect(line.region.size).toBeCloseTo(20);
+    expect(line.region.origin[1]).toBeCloseTo(792 - 100);
   });
 
   it('places text from its ink when the baseline is off, as for Chinese', () => {

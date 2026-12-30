@@ -26,8 +26,8 @@ async function open(page, file, pageCount = 1) {
 
 const imageLine = (page, text) => page.getByRole('button', { name: `Edit text in image: ${text}`, exact: true });
 
+/** Scanned pages are read as soon as Edit text is on. */
 async function readImages(page) {
-  await page.getByRole('button', { name: 'Find text in images' }).click();
   await expect(page.locator('.existing-text.image-text').first()).toBeVisible({ timeout: 90_000 });
 }
 

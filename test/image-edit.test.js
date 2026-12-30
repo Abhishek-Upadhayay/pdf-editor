@@ -98,7 +98,7 @@ describe('buildPdf with text edited in an image', () => {
     const pages = [{ sourceId: 's', sourceIndex: 0, rotation: 0, annotations: [annotation] }];
     const out = await buildPdf({ pages, sources, cleanImage });
 
-    expect(requests).toEqual([{ source: sources.get('s'), sourceIndex: 0, path: scan.path, boxes: [[0.1, 0.3, 0.5, 0.4]] }]);
+    expect(requests).toEqual([{ source: sources.get('s'), sourceIndex: 0, path: scan.path, boxes: [[0.1, 0.3, 0.5, 0.4]], cores: [null] }]);
     expect((await decodedImages(out.bytes)).map((i) => i.width)).toEqual([30]);
     expect((await textItems(out.bytes))[0].map((i) => i.str)).toEqual(['New total']);
   });

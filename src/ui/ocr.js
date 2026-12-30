@@ -2,13 +2,16 @@ import { imageDrawsOf } from '../pdf/edit-text.js';
 import {
   boxToPixels,
   estimateColors,
+  hasRule,
   isTextImageCandidate,
   lineFromOcr,
+  measureInk,
   rgbToHex,
   screenOrientation,
   withPngResolution,
 } from '../pdf/image-text.js';
 import { languageForScript, languageName, orderForRecognition } from '../ocr/languages.js';
+import { isVerticalLine, linesOf, ocrScale, readingScore, splitLine, turnFromDetection } from '../ocr/results.js';
 import { DEFAULT_FONT } from '../text.js';
 import { inkExtents } from '../text/layout.js';
 import { textFonts } from './fonts.js';
@@ -22,12 +25,14 @@ import { textFonts } from './fonts.js';
  * The browser keeps language data it downloaded, so each is fetched once.
  */
 
-const MIN_CONFIDENCE = 55;
+// Lines read less confidently than this are left out. On test scans, some
+// Hindi lines read exactly scored only 45 to 55; handwriting scored below 40.
+const MIN_CONFIDENCE = 40;
 const MAX_LANGUAGES = 3;
-// Tesseract reads best with text 20–40 px tall. Small images are enlarged,
-// very large ones reduced, which also keeps recognition fast.
-const SMALL_SIDE = 1500;
-const LARGE_SIDE = 4000;
+// Tesseract's automatic page layout: columns, headings and tables. (The
+// API's default reads the whole image as one block, which loses tables.)
+// Text is read left to right only; sideways images are turned upright first.
+const PAGE_LAYOUT = { tessedit_pageseg_mode: '3', textord_tabfind_vertical_text: '0' };
 
 const base = () => new URL(`${import.meta.env.BASE_URL}tesseract/`, window.location.href).href;
 
@@ -76,7 +81,10 @@ async function readerFor(languages) {
   const Tesseract = await loadTesseract();
   const key = languages.join('+');
   if (!reader) {
-    const worker = Tesseract.createWorker(languages, Tesseract.OEM.LSTM_ONLY, workerOptions(Tesseract));
+    const worker = Tesseract.createWorker(languages, Tesseract.OEM.LSTM_ONLY, workerOptions(Tesseract)).then(async (created) => {
+      await created.setParameters(PAGE_LAYOUT);
+      return created;
+    });
     reader = { worker, key };
     worker.catch(() => {
       reader = null;
@@ -85,6 +93,7 @@ async function readerFor(languages) {
     const worker = await reader.worker;
     reader.key = key;
     await worker.reinitialize(languages, Tesseract.OEM.LSTM_ONLY);
+    await worker.setParameters(PAGE_LAYOUT);
   }
   return reader.worker;
 }
@@ -110,15 +119,12 @@ function detector() {
 // ---------- Images ----------
 
 /** The image's pixels, turned the way it appears on screen and scaled for OCR. */
-function canvasForOcr(pixels, orientation, boost = 1) {
+function canvasForOcr(pixels, orientation, scale) {
   const source = document.createElement('canvas');
   source.width = pixels.width;
   source.height = pixels.height;
   source.getContext('2d').putImageData(pixels, 0, 0);
 
-  const longest = Math.max(orientation.width, orientation.height);
-  const base = longest < SMALL_SIDE ? Math.min(2, LARGE_SIDE / longest) : Math.min(1, LARGE_SIDE / longest);
-  const scale = Math.min(base * boost, (LARGE_SIDE * 1.25) / longest);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(orientation.width * scale);
   canvas.height = Math.round(orientation.height * scale);
@@ -130,47 +136,62 @@ function canvasForOcr(pixels, orientation, boost = 1) {
   context.drawImage(source, 0, 0);
   source.width = 0;
   source.height = 0;
-  return { canvas, scale };
+  return canvas;
 }
-
-/** Lines of a Tesseract result. */
-const linesOf = (data) => (data.blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines));
 
 const unscale = (box, scale) => ({ x0: box.x0 / scale, y0: box.y0 / scale, x1: box.x1 / scale, y1: box.y1 / scale });
 
-/** How much confidently read text a result has: confidence × length, summed. */
-export function readingScore(data) {
-  return linesOf(data)
-    .flatMap((line) => line.words ?? [])
-    .reduce((n, word) => n + (word.confidence / 100) * [...word.text.trim()].length, 0);
+/** The image's resolution as drawn on the page, in pixels per inch. */
+function resolutionOf(pixels, draw) {
+  const widthInInches = Math.hypot(draw.ctm[0], draw.ctm[1]) / 72;
+  return widthInInches > 0 ? pixels.width / widthInInches : 0;
 }
 
-/** The PNG Tesseract reads: the turned image, with its resolution recorded. */
-async function encodeForOcr(pixels, orientation, draw, scaleBoost = 1) {
-  const { canvas, scale } = canvasForOcr(pixels, orientation, scaleBoost);
-  // The image's resolution as drawn on the page, which Tesseract uses to
-  // judge text sizes.
-  const widthInInches = Math.hypot(draw.ctm[0], draw.ctm[1]) / 72;
-  const dpi = Math.round(Math.min(1200, Math.max(70, (pixels.width * scale) / widthInInches)));
+/**
+ * The PNG Tesseract reads: the turned image at the scale it reads best, with
+ * its resolution recorded (Tesseract judges text sizes by it). With `band`,
+ * only that part of its height, as fractions from the top.
+ */
+async function encodeForOcr(pixels, orientation, draw, { boost = 1, band = null } = {}) {
+  const dpi = resolutionOf(pixels, draw);
+  const scale = ocrScale(orientation, dpi, boost);
+  let canvas = canvasForOcr(pixels, orientation, scale);
+  if (band) {
+    const top = Math.round(canvas.height * band[0]);
+    const part = document.createElement('canvas');
+    part.width = canvas.width;
+    part.height = Math.max(1, Math.round(canvas.height * band[1]) - top);
+    part.getContext('2d').drawImage(canvas, 0, -top);
+    canvas.width = 0;
+    canvas.height = 0;
+    canvas = part;
+  }
+  const { width, height } = canvas;
   const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   canvas.width = 0;
   canvas.height = 0;
-  return { image: withPngResolution(new Uint8Array(await png.arrayBuffer()), dpi), scale };
+  const recorded = Math.round(Math.min(1200, Math.max(70, (dpi || 72) * scale)));
+  return { image: withPngResolution(new Uint8Array(await png.arrayBuffer()), recorded), scale, width, height };
 }
 
-/** Scripts Tesseract finds in an image, tried at two resolutions. */
-async function detectScripts(images) {
-  const scripts = [];
+/** Tesseract's guess at an image's script and which way its text runs. */
+async function detect(image) {
   try {
     const worker = await detector();
-    for (const image of images) {
-      const { data } = await worker.detect(image);
-      if (data.script && data.script !== 'Common' && !scripts.includes(data.script)) scripts.push(data.script);
-    }
+    const { data } = await worker.detect(image);
+    return data;
   } catch (error) {
     console.warn('Script detection failed', error);
+    return null;
   }
-  return scripts;
+}
+
+/** How well the middle of an image, turned this way, reads with these languages. */
+async function sampleScore(pixels, orientation, draw, languages) {
+  const { image } = await encodeForOcr(pixels, orientation, draw, { band: [0.3, 0.7] });
+  const worker = await readerFor(languages);
+  const { data } = await worker.recognize(image, {}, { blocks: true, text: false });
+  return readingScore(data);
 }
 
 /**
@@ -201,7 +222,7 @@ export function candidateSets(scripts, preferred, available) {
  * @param {'auto' | string[]} [options.languages] - "auto" or Tesseract codes
  * @param {string[]} [options.preferred] - the user's languages, for "auto"
  * @param {(fraction: number) => void} [options.onProgress]
- * @returns {Promise<{ lines: object[], languages: string[], detected: string[] }>}
+ * @returns {Promise<{ lines: object[], languages: string[], detected: string[], turned: boolean }>}
  */
 export async function findTextInImages({ source, sourceIndex, rotation, cleaner, languages = 'auto', preferred = [], onProgress }) {
   const manifest = await loadOcrManifest();
@@ -211,41 +232,72 @@ export async function findTextInImages({ source, sourceIndex, rotation, cleaner,
   const lines = [];
   const used = new Set();
   const detectedScripts = new Set();
+  let turned = false;
   for (const [index, draw] of draws.entries()) {
+    const report = (fraction) => onProgress?.((index + Math.min(1, fraction)) / draws.length);
     const pixels = await cleaner.pixels(source, sourceIndex, draw);
-    const orientation = screenOrientation(draw, rotation);
-    const { image, scale } = await encodeForOcr(pixels, orientation, draw);
+    let orientation = screenOrientation(draw, rotation);
+    let encoded = await encodeForOcr(pixels, orientation, draw);
 
-    let sets;
-    if (Array.isArray(languages) && languages.length) {
-      sets = [orderForRecognition(languages.filter((code) => available.has(code))).slice(0, MAX_LANGUAGES)];
-    } else {
-      const images = [image];
-      if (manifest.scriptDetection) images.push((await encodeForOcr(pixels, orientation, draw, 2)).image);
-      const scripts = manifest.scriptDetection ? await detectScripts(images) : [];
-      scripts.forEach((script) => detectedScripts.add(script));
-      sets = candidateSets(scripts, preferred, available);
+    // The scripts the image is written in, and which way its text runs.
+    // Detection at two sizes is more reliable than at one.
+    const detections = [];
+    if (manifest.scriptDetection) {
+      const other = await encodeForOcr(pixels, orientation, draw, { boost: encoded.scale >= 1.5 ? 0.5 : 2 });
+      for (const image of [encoded.image, other.image]) {
+        const detection = await detect(image);
+        if (detection) detections.push(detection);
+      }
     }
+    report(0.1);
+    const scripts = [...new Set(detections.map((d) => d.script).filter((script) => script && script !== 'Common'))];
+    scripts.forEach((script) => detectedScripts.add(script));
+
+    const chosen = Array.isArray(languages) ? orderForRecognition(languages.filter((code) => available.has(code))).slice(0, MAX_LANGUAGES) : [];
+    const sets = chosen.length ? [chosen] : candidateSets(scripts, preferred, available);
+
+    // Text that runs sideways or upside down, such as a landscape table
+    // scanned on an upright page, is read turned upright. Detection is only
+    // a guess, so the middle of the image is read both ways to check.
+    const surest = [...detections].sort((a, b) => (b.orientation_confidence ?? 0) - (a.orientation_confidence ?? 0))[0];
+    const turn = turnFromDetection(surest);
+    if (turn) {
+      const upright = screenOrientation(draw, rotation + turn);
+      const asShown = await sampleScore(pixels, orientation, draw, sets[0]);
+      report(0.2);
+      const asTurned = await sampleScore(pixels, upright, draw, sets[0]);
+      if (asTurned > asShown * 1.1) {
+        orientation = upright;
+        encoded = await encodeForOcr(pixels, upright, draw);
+        turned = true;
+      }
+    }
+    const readFrom = turn ? 0.3 : 0.1;
 
     // Read with each set of languages and keep the reading with the most
     // confidently read text; the first set wins ties.
     let best = null;
     for (const [attempt, set] of sets.entries()) {
       listener = (message) => {
-        if (message.status === 'recognizing text') onProgress?.((index + (attempt + message.progress) / sets.length) / draws.length);
+        if (message.status === 'recognizing text') report(readFrom + ((1 - readFrom) * (attempt + message.progress)) / sets.length);
       };
       const worker = await readerFor(set);
-      const { data } = await worker.recognize(image, {}, { blocks: true, text: false });
+      const { data } = await worker.recognize(encoded.image, {}, { blocks: true, text: false });
       const score = readingScore(data);
       if (!best || score > best.score * 1.02) best = { data, score, set };
     }
     best.set.forEach((code) => used.add(code));
 
-    for (const raw of linesOf(best.data)) {
-      if (raw.confidence < MIN_CONFIDENCE || !/[\p{L}\p{N}]/u.test(raw.text)) continue;
-      const text = raw.text.replace(/\s+/g, ' ').trim();
-      const ink = await inkExtents(text, DEFAULT_FONT, fonts).catch(() => null);
-      const line = lineFromOcr({ text, bbox: unscale(raw.bbox, scale), baseline: unscale(raw.baseline, scale) }, draw, orientation, ink);
+    // Table rows come back as one line; each cell becomes its own.
+    const across = linesOf(best.data).filter((line) => !isVerticalLine(line));
+    const s = encoded.scale;
+    const ruleAt = (x0, x1, y0, y1) => hasRule(pixels, orientation, [x0 / s, y0 / s, x1 / s, y1 / s]);
+    for (const piece of across.flatMap((line) => splitLine(line, { ruleAt }))) {
+      if (piece.confidence < MIN_CONFIDENCE || !/[\p{L}\p{N}]/u.test(piece.text)) continue;
+      const ink = await inkExtents(piece.text, DEFAULT_FONT, fonts).catch(() => null);
+      const ocrLine = { text: piece.text, bbox: unscale(piece.bbox, encoded.scale), baseline: unscale(piece.baseline, encoded.scale) };
+      const measured = measureInk(pixels, orientation, ocrLine.bbox, ocrLine.baseline);
+      const line = lineFromOcr(ocrLine, draw, orientation, ink, measured);
       const rect = boxToPixels(line.box, pixels.width, pixels.height);
       const { ink: color } = estimateColors(pixels.data, pixels.width, pixels.height, rect);
       lines.push({ ...line, color: rgbToHex(color), id: `${draw.path.join('/')}#${lines.length}` });
@@ -253,7 +305,7 @@ export async function findTextInImages({ source, sourceIndex, rotation, cleaner,
   }
   listener = null;
   onProgress?.(1);
-  return { lines, languages: orderForRecognition([...used]), detected: [...detectedScripts] };
+  return { lines, languages: orderForRecognition([...used]), detected: [...detectedScripts], turned };
 }
 
 /** Whether a page has images that may contain text. */

@@ -57,6 +57,8 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
 
   let choice = loadChoice();
   let running = false;
+  // Languages changed while reading: read again when done.
+  let readAgain = false;
   /** Lines found per source page: `${sourceId}:${index}` -> result */
   const found = new Map();
   const key = (page) => `${page.sourceId}:${page.sourceIndex}`;
@@ -92,12 +94,13 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
     }
   }
 
-  function describeResult({ lines, languages }) {
+  function describeResult({ lines, languages, turned }) {
     if (lines.length === 0) {
       return 'No readable text was found. If the page has text, choose its language and try again.';
     }
     const count = lines.length === 1 ? '1 line' : `${lines.length} lines`;
-    return `Found ${count} in ${describeLanguages(languages)}. Click a highlighted line to change it.`;
+    const sideways = turned ? ' The text on this page is sideways: rotate the page to edit it the right way up.' : '';
+    return `Found ${count} in ${describeLanguages(languages)}. Click a highlighted line to change it.${sideways}`;
   }
 
   async function run() {
@@ -139,6 +142,10 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
       running = false;
       progress.hidden = true;
       update();
+    }
+    if (readAgain) {
+      readAgain = false;
+      run();
     }
   }
 
@@ -257,14 +264,21 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
     saveChoice(choice);
     updateLanguagesLabel();
     // Read the page again with the new languages.
-    const page = currentPage(store.get());
-    if (page && store.get().editingText && !runButton.disabled) run();
+    const state = store.get();
+    const page = currentPage(state);
+    const source = page && getSource(page);
+    if (!source || !state.editingText || !hasTextImages(source, page.sourceIndex)) return;
+    if (running) readAgain = true;
+    else run();
   });
 
   updateLanguagesLabel();
 
   return {
     update,
+    /** Reads the text in the current page's images. */
+    read: run,
+    isRunning: () => running,
     /** Lines found in the images of a page, if it was read. */
     linesFor: (page) => found.get(key(page))?.lines ?? [],
     wasRead: (page) => found.has(key(page)),

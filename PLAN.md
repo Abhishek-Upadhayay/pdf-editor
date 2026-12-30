@@ -36,6 +36,7 @@ src/text.js              text styles: font families and names, screen fonts
 src/text/catalog.js      which font draws each character (V1.3)
 src/text/layout.js       shaping, bidi and line layout for the export (V1.3)
 src/ocr/languages.js     OCR languages: names, order, defaults (V1.3)
+src/ocr/results.js       OCR results: cells, scores, scale, turning (V1.4)
 src/pdf/pdfjs.js         PDF.js setup: worker, same-origin asset URLs
 src/pdf/loader.js        read file, validate, load with PDF.js and pdf-lib
 src/pdf/export.js        build the output PDF with pdf-lib (unit-tested)
@@ -261,6 +262,49 @@ more professional interface.
   inspector shows the selection's properties, the "Text in images" panel
   and page details. Element IDs and accessible names stayed the same, so
   the browser tests kept working.
+
+## V1.4: Real scans
+
+Added after V1.3, when a scanned Hindi government letter couldn't be
+edited: a dense, fully justified letter photographed at about 150 dpi,
+with tables printed landscape and scanned on upright pages. The tests now
+have look-alike fixtures (`makeOfficeLetterScan`, `makeSidewaysTableScan`
+in `test/image-fixtures.js`): soft focus, grain, a 0.35° tilt, JPEG.
+
+- **Scanned pages are read when Edit text is turned on.** Before, the
+  button to read them was easy to miss.
+- **Page layout.** Tesseract.js runs Tesseract's API default, which reads
+  the whole image as one block. On the table fixture that found only the
+  title. Automatic layout (`tessedit_pageseg_mode` 3) finds every row and
+  reads paragraphs at least as well.
+- **300 dpi.** Scans below it are enlarged. On the letter fixture, the
+  character error rate fell from 2.5% to 1.5%.
+- **Sideways pages.** Tesseract's orientation detection was right in all
+  24 cases tried (letter and table, four turns, two sizes), but with low
+  confidence (1.5 to 6), so a turn is checked by reading the middle of the
+  page both ways. Tesseract also reads sideways text by itself, as tall
+  "vertical" lines the editor can't place; those are left out of the
+  scores and results, and vertical-text detection is switched off.
+- **Cells.** A table row comes back as one line. It's split at gaps over
+  twice the height of its words (justified paragraphs stay under 1.2), at
+  "|" read for rules, and where the picture has a rule, since Tesseract
+  also reads rules as "." or not at all. Zero-width dots it adds next to
+  rules are dropped.
+- **Sizes from the ink.** Tesseract's word boxes were up to 30% taller than
+  the ink in table cells, which made the new text too big. The ink above
+  the baseline is measured column by column, within the box straightened
+  for the tilt. Marks below the line are often too faint to measure, so
+  outside Chinese, Japanese and Korean the height above the baseline sets
+  the size.
+- **Erasing.** Filling the box from its edges smeared the lines above and
+  below into it in a dense paragraph. Now only the line's own ink goes:
+  pieces of ink mostly inside its box, or the part inside the box of ink
+  that runs on beyond it. Rules (long runs across the line, or along it
+  outside its band) stay. Erased pixels are replaced with paper picked at
+  random from around the line, so the grain carries on.
+- **Colour.** The text colour comes from the darkest 6% of the line's
+  pixels instead of 15%, the cores of the strokes; blurred edges made it
+  too light.
 
 ## Candidates for V2
 

@@ -1,7 +1,7 @@
 import { PDFArray, PDFDocument, PDFName, PDFObjectCopier } from 'pdf-lib';
 import { formatNumber } from '../pdf/content-stream.js';
 import { imageDrawsOf } from '../pdf/edit-text.js';
-import { boxToPixels, fillFromSurroundings } from '../pdf/image-text.js';
+import { boxToPixels, eraseText } from '../pdf/image-text.js';
 import { PDFJS_DOCUMENT_OPTIONS, pdfjsLib } from '../pdf/pdfjs.js';
 
 /**
@@ -84,8 +84,8 @@ function lru(limit) {
 }
 
 /**
- * Makes edited copies of images: the original pixels with the given boxes
- * painted over with their surroundings. Decoded originals and results are
+ * Makes edited copies of images: the original pixels with the text in the
+ * given boxes taken out (see eraseText). Decoded originals and results are
  * cached, since the preview and the download ask for the same images.
  */
 export function createImageCleaner() {
@@ -101,14 +101,18 @@ export function createImageCleaner() {
     return decoded.get(`${source.id}:${sourceIndex}:${draw.path.join('/')}`, () => decodeImage(source.pdflibDoc, draw));
   }
 
-  async function cleanImage({ source, sourceIndex, path, boxes }) {
-    const key = `${source.id}:${sourceIndex}:${path.join('/')}:${JSON.stringify(boxes)}`;
+  async function cleanImage({ source, sourceIndex, path, boxes, cores = [] }) {
+    const key = `${source.id}:${sourceIndex}:${path.join('/')}:${JSON.stringify([boxes, cores])}`;
     return cleaned.get(key, async () => {
       const draw = drawAt(source, sourceIndex, path);
       if (!draw) throw new Error('The edited image is no longer on its page.');
       const original = await pixels(source, sourceIndex, draw);
       const copy = new ImageData(new Uint8ClampedArray(original.data), original.width, original.height);
-      for (const box of boxes) fillFromSurroundings(copy.data, copy.width, copy.height, boxToPixels(box, copy.width, copy.height));
+      const { width, height } = copy;
+      boxes.forEach((box, i) => {
+        const rect = boxToPixels(box, width, height);
+        eraseText(copy.data, width, height, rect, cores[i] ? boxToPixels(cores[i], width, height) : rect);
+      });
       const type = outputType(draw);
       return { bytes: await encode(copy, type), type };
     });
