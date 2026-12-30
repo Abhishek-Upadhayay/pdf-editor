@@ -28,18 +28,33 @@ signature images, download.
 
 ```
 index.html, src/styles.css
-src/main.js          wires everything together; toolbar and keyboard
-src/store.js         tiny observable store (state, setState, subscribe)
-src/model.js         pure page and annotation operations (unit-tested)
-src/geometry.js      coordinate helpers (unit-tested)
-src/pdf/pdfjs.js     PDF.js setup: worker, same-origin asset URLs
-src/pdf/loader.js    read file, validate, load with PDF.js and pdf-lib
-src/pdf/export.js    build the output PDF with pdf-lib (unit-tested)
-src/pdf/hygiene.js   remove references to pages that are not in the output
-src/ui/thumbnails.js sidebar: lazy thumbnails, drag-and-drop reorder
-src/ui/viewer.js     main page view: render, zoom, annotation overlay
-src/ui/annotations.js text and image elements: select, drag, resize, edit
-src/ui/toast.js      status and error messages (aria-live)
+src/main.js              wires everything together; toolbar and keyboard
+src/store.js             tiny observable store (state, setState, subscribe)
+src/model.js             pure page and annotation operations (unit-tested)
+src/geometry.js          coordinate helpers (unit-tested)
+src/text.js              text styles: font families and names, screen fonts
+src/text/catalog.js      which font draws each character (V1.3)
+src/text/layout.js       shaping, bidi and line layout for the export (V1.3)
+src/ocr/languages.js     OCR languages: names, order, defaults (V1.3)
+src/pdf/pdfjs.js         PDF.js setup: worker, same-origin asset URLs
+src/pdf/loader.js        read file, validate, load with PDF.js and pdf-lib
+src/pdf/export.js        build the output PDF with pdf-lib (unit-tested)
+src/pdf/draw-text.js     write laid-out text in standard or embedded fonts (V1.3)
+src/pdf/font-embedder.js subset Type0 fonts with a ToUnicode map (V1.3)
+src/pdf/hygiene.js       remove references to pages that are not in the output
+src/pdf/content-stream.js, text-layout.js, edit-text.js, page-edits.js,
+  preview.js             reading and editing existing text (V1.1)
+src/pdf/image-text.js    text in images: geometry and painting out (V1.2)
+src/ui/thumbnails.js     sidebar: lazy thumbnails, drag-and-drop reorder
+src/ui/viewer.js         main page view: render, zoom, annotation overlay
+src/ui/annotations.js    text and image elements: select, drag, resize, edit
+src/ui/existing-text.js  clickable outlines over existing text (V1.1)
+src/ui/ocr.js            OCR with Tesseract.js (V1.2, languages in V1.3)
+src/ui/ocr-panel.js      the "Text in images" panel and language dialog (V1.3)
+src/ui/inspector.js      the right-hand panel: selection, page details (V1.3)
+src/ui/fonts.js          registers the fonts with the browser (V1.3)
+src/ui/toast.js          status and error messages (aria-live)
+scripts/prepare-assets.mjs  copies and downloads the files served same-origin
 ```
 
 ### Document model
@@ -78,7 +93,7 @@ Annotations are stored in PDF user space (points) of the unrotated page:
 - On screen, text uses Liberation Sans (bundled with PDF.js and matching
   Helvetica's metrics). The export uses pdf-lib's standard Helvetica. The
   app measures the CSS baseline at startup so exported text lands where it
-  appeared on screen.
+  appeared on screen. (V1.3 changed the fonts; see below.)
 
 ### Export pipeline
 
@@ -143,7 +158,7 @@ Each step: implement, add unit tests, check in a real browser, commit.
   - document metadata
 - Text uses the standard Helvetica font, which covers WinAnsi (Latin-1 and
   common symbols) only. Other characters export as `?`, and the app warns
-  when this happens.
+  when this happens. (Lifted in V1.3.)
 - Some PDFs share one resource dictionary across all pages. For those,
   images or fonts used only by a deleted page may remain in the file,
   unused. Page content streams and annotations of deleted pages are always
@@ -168,7 +183,8 @@ Added after V1 at the user's request.
   in a copy, under a new name, used only by the one `Do` that showed it.
 - **Fonts.** Replacements use the closest standard font (by name and
   descriptor flags). On screen they're shown in Liberation Sans, Tinos or
-  Cousine, which have the same widths as Helvetica, Times and Courier.
+  Cousine, which have the same widths as Helvetica, Times and Courier
+  (Arimo instead of Liberation Sans since V1.3).
 - **Honest refusals.** Invisible (OCR) text, clipping text, vertical text and
   unreadable fonts aren't editable, and the app says why.
 
@@ -178,7 +194,8 @@ Added after V1.1 at the user's request: text that is part of an image
 (scans, photos, screenshots) can be changed too.
 
 - **Reading:** Tesseract.js OCR in a Web Worker, served from the app's
-  origin; only the LSTM engine and English data. Images are drawn alone with
+  origin; only the LSTM engine and English data (V1.3 added the other
+  languages and the full engine). Images are drawn alone with
   PDF.js at their own resolution and turned to how they appear on screen,
   so OCR reads them upright.
 - **Editing:** a replacement text box remembers the image draw (by its path
@@ -189,10 +206,65 @@ Added after V1.1 at the user's request: text that is part of an image
   is saved again, and the page draws the new copy under a new name. The
   original leaves the file unless another page still draws it.
 
+## V1.3: Any language, and a new interface
+
+Added after V1.2 at the user's request: read text in images in any
+language (Hindi, English or any other), write text in any script, and a
+more professional interface.
+
+- **Assets stay same-origin.** OCR data for 119 languages (200 MB) and
+  fonts for the major scripts (43 MB) are too big for git.
+  `scripts/prepare-assets.mjs` downloads them once, when the app is built or
+  started, from pinned package versions on jsDelivr, and checks each file
+  against its size and SHA-256 in `scripts/assets.lock.json`. Rejected:
+  loading them from a CDN at runtime (breaks the privacy promise and the
+  CSP), committing them, and English only. Vertical-text models (`*_vert`)
+  are left out, because the editor doesn't handle vertical text.
+- **Choosing languages.** On test scans, Tesseract's script detection (OSD)
+  alone was unreliable: it called Hindi and Gujarati "Latin", and Chinese
+  "Common". So **Detect automatically** uses it only to suggest candidates.
+  It detects at two scales and builds up to three sets of languages: a
+  detected script's language, or one of the user's (last choice, browser
+  languages, region), each with English. It reads the image with each set
+  and with English alone, and keeps the reading with the most confidently
+  read characters; a later set has to beat the best by 2%. The user can
+  instead pick up to three languages, saved in `localStorage`.
+- **Language order matters.** Tesseract reads mixed text differently
+  depending on the order: `eng+hin` kept digits that `hin+eng` lost, and
+  `ara+eng` kept a line that `eng+ara` dropped. Languages are passed
+  right-to-left scripts first, then Latin, then the rest.
+- **Engine.** Only the full Tesseract builds (with the legacy engine) are
+  shipped: they detect scripts, and some language models set parameters the
+  LSTM-only builds don't know. The image's resolution is written into the
+  PNG (pHYs chunk), because detection ignores `user_defined_dpi`.
+- **Fonts.** Arimo, Tinos and Cousine replace Liberation Sans. They have the
+  same widths as Helvetica, Times and Courier in all four styles, and cover
+  Greek, Cyrillic and Hebrew too. Noto fonts cover the other scripts. A
+  character is written in a standard PDF font only if it's in WinAnsi and
+  its width matches the screen font's within 0.5 units; everything else is
+  embedded. Symbols come before the large Chinese, Japanese and Korean fonts
+  in the fallback order, so a check mark doesn't download a 10 MB font.
+- **Own Type0 embedder.** pdf-lib's `embedFont` gives each glyph one fixed
+  text, so text extracted from Indic scripts, where shaping reorders
+  glyphs, came out wrong: "हिन्दी" read back as "िहन्दी".
+  `src/pdf/font-embedder.js` gives each (glyph, text) pair its own CID, so
+  the ToUnicode map is right.
+- **Shaping and bidi.** fontkit shapes the text, with fixes for its Indic
+  shapers and mark positioning (`src/text/fontkit.js`). bidi-js orders
+  right-to-left runs, and text boxes use `dir="auto"`. Text goes first to
+  glyphs that move the pen, because PDF.js skips the width of glyphs whose
+  text is only marks. Glyphs left without text stand for a zero-width
+  space; PDF.js drops a TJ move right after one, so a new TJ array starts
+  there.
+- **Interface.** An app bar, a toolbar grouped into Pages and Edit, three
+  columns (pages, the page, an inspector), and a floating zoom bar. The
+  inspector shows the selection's properties, the "Text in images" panel
+  and page details. Element IDs and accessible names stayed the same, so
+  the browser tests kept working.
+
 ## Candidates for V2
 
-Undo and redo, multi-page selection, click-to-place text, more fonts (a
-Unicode font through fontkit), reusing a PDF's own embedded font for edited
-text when it has the needed glyphs, editing a paragraph as one block,
-drawn signatures, signature background removal, page duplication, blank
-pages, insert at position.
+Undo and redo, multi-page selection, click-to-place text, reusing a PDF's
+own embedded font for edited text when it has the needed glyphs, editing a
+paragraph as one block, vertical text, drawn signatures, signature
+background removal, page duplication, blank pages, insert at position.

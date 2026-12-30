@@ -76,6 +76,41 @@ export async function fileContainsText(bytes, text) {
   return streams.some((s) => s.includes(text) || s.toUpperCase().includes(hex));
 }
 
+/**
+ * The lines of text on a page as PDF.js reads them, top to bottom: items on
+ * the same baseline, left to right, spaces included.
+ * @returns {Promise<Array<{ y: number, text: string, left: number, right: number, items: object[] }>>}
+ */
+export async function textLines(bytes, pageIndex = 0) {
+  const pdf = await openWithPdfjs(bytes);
+  const content = await (await pdf.getPage(pageIndex + 1)).getTextContent();
+  await pdf.loadingTask.destroy();
+  const lines = [];
+  for (const item of content.items) {
+    if (!item.str) continue;
+    const y = item.transform[5];
+    // Marks raised or lowered by the shaper stay on their line.
+    let line = lines.find((l) => Math.abs(l.y - y) < 0.3 * (item.height || 1));
+    if (!line) {
+      line = { y, items: [] };
+      lines.push(line);
+    }
+    line.items.push(item);
+  }
+  return lines
+    .sort((a, b) => b.y - a.y)
+    .map((line) => {
+      const items = line.items.sort((a, b) => a.transform[4] - b.transform[4]);
+      return {
+        y: line.y,
+        items,
+        text: items.map((i) => i.str).join(''),
+        left: Math.min(...items.map((i) => i.transform[4])),
+        right: Math.max(...items.map((i) => i.transform[4] + i.width)),
+      };
+    });
+}
+
 /** Text items per page, with their transforms, as PDF.js reports them. */
 export async function textItems(bytes) {
   const pdf = await openWithPdfjs(bytes);

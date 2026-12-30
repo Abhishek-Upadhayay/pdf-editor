@@ -2,28 +2,31 @@
 
 A PDF editor that runs entirely in the browser. Open a PDF, reorder,
 rotate and delete pages, merge in other PDFs, change the text that's
-already in it (including text in scanned pages and other images), add text
-and signature images, and download the result. Files never leave the device: there is no
-server-side processing, and the production build's Content Security Policy
-blocks requests to any other origin.
+already in it (including text in scanned pages and other images, in over
+100 languages), add text in any script and signature images, and download
+the result. Files never leave the device: there is no server-side
+processing, and the production build's Content Security Policy blocks
+requests to any other origin.
 
-Built with [PDF.js](https://mozilla.github.io/pdf.js/) (viewing) and
-[pdf-lib](https://pdf-lib.js.org/) (writing), vanilla JavaScript and Vite.
-See [PLAN.md](PLAN.md) for the design.
+Built with [PDF.js](https://mozilla.github.io/pdf.js/) (viewing),
+[pdf-lib](https://pdf-lib.js.org/) (writing) and
+[Tesseract.js](https://tesseract.projectnaptha.com/) (reading text in
+images), vanilla JavaScript and Vite. See [PLAN.md](PLAN.md) for the design.
 
 ## Features
 
 | Feature | How |
 |---|---|
 | Open | **Open**, or drop PDF files onto the page. Several files open as one document. |
-| View | Thumbnails on the left, the current page on the right. **Fit width**, zoom in or out, Page Up/Down. |
+| View | Pages on the left, the current page in the middle, details of the page and of the selected item on the right. **Fit width**, zoom in or out, Page Up/Down. |
 | Reorder | Drag thumbnails, or use **Move page earlier/later** (↑ ↓). |
 | Rotate | **Rotate left/right** (⟲ ⟳). Pages that were already rotated in the file stay correct. |
 | Delete | **Delete page** (trash icon). The last page can't be deleted. |
 | Merge | **Add PDF**, or drop files onto an open document. Pages are added at the end. |
-| Edit existing text | Turn on **Edit text**, click any text in the PDF and type. The original characters are removed from the file, not covered up. **Restore original** undoes an edit. |
-| Edit text in images | With **Edit text** on, click **Find text in images**. The app reads the text in the page's images (OCR, on this device), then you click a line and type. The old words are painted out of the picture and the new ones are drawn as real text. Scanned pages that already have a text layer can be edited right away. |
-| Add text | **Add text**, then type. Set font (Sans, Serif, Mono), bold, italic, size and color in the blue bar. Double-click (or Enter) to edit again. |
+| Edit existing text | Turn on **Edit text**, click any text in the PDF and type, in any language. The original characters are removed from the file, not covered up. **Restore original** undoes an edit. |
+| Edit text in images | With **Edit text** on, click **Find text in images**. The app reads the text in the page's images (OCR, on this device), then you click a line and type. The old words are painted out of the picture and the new ones are written as real, searchable text. Scanned pages that already have a text layer can be edited right away. |
+| Languages in images | 119 languages, such as Hindi, Marathi, Bengali, Tamil, Telugu, Urdu, Arabic, Chinese, Japanese, Russian and Spanish. Leave **Languages** on **Detect automatically**, or pick up to three. The choice is remembered. |
+| Add text | **Add text**, then type in any script: Hindi, Arabic, Chinese, and so on. Set font (Sans, Serif, Mono), bold, italic, size and color on the right. Double-click (or Enter) to edit again. |
 | Signature | **Add signature** and pick an image (PNG, JPEG, WebP, …). Drag the corner handle to resize. |
 | Download | **Download** saves `<name>-edited.pdf`. |
 
@@ -31,10 +34,15 @@ Text and signatures can be dragged, or moved with the arrow keys (1 pt; Shift: 1
 Delete removes the selected item, Escape deselects it, and **+** / **−** resize a signature.
 
 When you edit existing text, the new text gets the original's position,
-size and color, in the closest standard font (Helvetica, Times or Courier,
-with bold and italic). Deleting edited text deletes it from the PDF. While
-**Edit text** is on, deleted text shows struck through, so you can select it
-and restore it.
+size and color. Latin text is written in the closest standard PDF font
+(Helvetica, Times or Courier, with bold and italic). Other scripts are
+written in a [Noto](https://fonts.google.com/noto) font for that script,
+embedded in the file with only the characters used. Deleting edited text
+deletes it from the PDF. While **Edit text** is on, deleted text shows
+struck through, so you can select it and restore it.
+
+Right-to-left text (Arabic, Urdu, Persian, Hebrew) is typed and saved
+right to left, and can be mixed with left-to-right words and numbers.
 
 Leaving the page or opening another file with edits that haven't been
 downloaded asks for confirmation first.
@@ -50,12 +58,27 @@ npm run build     # static site in dist/
 npm run preview   # serve dist/ locally
 ```
 
-`npm run dev` and `npm run build` first copy PDF.js's runtime files (CMaps,
-standard fonts, wasm image decoders) into `public/pdfjs/`, so they are served
-from the app's own origin.
+`npm run dev` and `npm run build` first run `scripts/prepare-assets.mjs`.
+It copies the PDF.js runtime files (CMaps, standard fonts, wasm image
+decoders) and the OCR engine from `node_modules` into `public/`, so the
+app serves them from its own origin.
 
-`node scripts/make-fixtures.mjs` writes sample PDFs and a signature image to
-`fixtures/` for trying the editor by hand.
+The first run also downloads the OCR data for every language, and the
+fonts: 245 MB from cdn.jsdelivr.net, once. Each file is checked
+against its size and SHA-256 in `scripts/assets.lock.json` before it's
+used. The files stay in `public/` (not committed to git), and the app never
+fetches anything from a CDN while it runs. If a download fails, the editor
+still works: OCR offers the languages that are there.
+
+| Environment variable | Effect |
+|---|---|
+| `PDF_EDITOR_OCR_LANGUAGES=hin,ben` | Only these OCR languages: others aren't downloaded, and are removed from `public/` if they were, so the build ships only these. English and script detection are always included. Codes are listed in `src/ocr/languages.js`. |
+| `PDF_EDITOR_OFFLINE=1` | Download nothing; use the files that are already there. |
+| `PDF_EDITOR_ASSET_MIRROR=https://…` | Download from a mirror of `https://cdn.jsdelivr.net/npm`. |
+
+`node scripts/make-fixtures.mjs` writes sample PDFs (including scanned
+pages in English, Hindi and Arabic) and a signature image to `fixtures/`
+for trying the editor by hand.
 
 ## Tests
 
@@ -66,9 +89,17 @@ npm run test:e2e                        # browser tests against the dev server
 E2E_TARGET=preview npm run test:e2e     # browser tests against the production build
 ```
 
+The unit tests for other scripts use the downloaded fonts. On a fresh
+clone, run `npm run prepare-assets` (or `npm run dev` once) first;
+otherwise those tests are skipped.
+
 - Unit tests cover the page model, coordinate math, text handling, reading
-  content streams, finding and erasing existing text, and the export. Exported files are read back with PDF.js to check page order,
-  rotation, and where text and images were drawn.
+  content streams, finding and erasing existing text, text layout and
+  fonts, and the export. Exported files are read back with PDF.js to check
+  page order, rotation, and where text and images were drawn.
+- Text in 16 languages (Hindi, Bengali, Tamil, Telugu, Gujarati, Punjabi,
+  Russian, Greek, Vietnamese, Chinese, Japanese, Korean, Thai, Arabic, Urdu
+  and Hebrew) is written to a PDF and read back as the same words.
 - Browser tests cover every feature end to end, including the downloaded
   file. They also check:
   - Text and images in the downloaded PDF sit within 2 px of where they
@@ -79,15 +110,30 @@ E2E_TARGET=preview npm run test:e2e     # browser tests against the production b
     the page doesn't move, and a shared letterhead changes on one page only.
   - OCR finds the lines of a scanned page. After an edit, the old words'
     pixels are gone from the saved image, and the other lines are intact.
+  - A scanned Hindi invoice is read with **Detect automatically** (as Hindi
+    and English, digits included), and the edited line is saved as Hindi
+    text exactly as typed.
+  - Hindi, Arabic and Chinese typed into the editor are searchable text in
+    the downloaded file.
   - OCR makes no requests to other origins and causes no CSP violations.
   - A full session makes no requests to other origins and causes no CSP
     violations.
 
 ## Deploying
 
-`dist/` is a static site; host it anywhere. About 15 MB of it is the OCR
-engine (three builds for different browsers) and its language data. A
-browser downloads about 7 MB of that, only when OCR is first used.
+`dist/` is a static site; host it anywhere. It's about 270 MB: 204 MB of
+OCR language data, 43 MB of fonts and 14 MB of OCR engine (three builds for
+different browsers). A browser downloads only what it uses, the first time
+it needs it, and keeps it:
+
+- the OCR engine, about 5 MB, and 4.3 MB of script-detection data for
+  **Detect automatically**
+- the data for each language it reads, 0.3 to 5.7 MB (Hindi: 1.4 MB,
+  English: 3 MB)
+- the font for each script on screen, up to 1.2 MB, or 6 to 11 MB for
+  Chinese, Japanese and Korean
+
+To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
 
 - Also send the Content Security Policy from `vite.config.js` as an HTTP
   header. The `<meta>` tag doesn't cover the PDF.js and OCR workers. The
@@ -104,10 +150,23 @@ browser downloads about 7 MB of that, only when OCR is first used.
   page, so they turn with the page when it's rotated. PDF.js viewports
   convert between screen and PDF coordinates, which also handles crop boxes.
   See `src/geometry.js`.
-- **Text matches the screen.** On screen, text uses Liberation Sans, the font
-  PDF.js substitutes for Helvetica. The app measures where the browser puts
-  the baseline, and the export draws Helvetica at exactly that baseline.
-  Kerning is off on screen because pdf-lib doesn't kern.
+- **Text matches the screen.** On screen, Latin text uses Arimo, Tinos and
+  Cousine, which have the same character widths as Helvetica, Times and
+  Courier. The app measures where the browser puts the baseline, and the
+  export draws each line at exactly that baseline. Kerning is off on screen
+  because the standard PDF fonts aren't kerned.
+- **Any script.** Each character is drawn with the first font of the text
+  style that has it: the Latin font, then a Noto font per script
+  (`src/text/catalog.js`). The browser gets the same fonts, each limited to
+  its characters with `unicode-range`, so it downloads only the ones a page
+  needs (`src/ui/fonts.js`). For the PDF, the app shapes text with fontkit
+  (Indic conjuncts and vowel signs, Arabic joining) and orders
+  right-to-left runs with bidi-js (`src/text/layout.js`). Characters the
+  standard fonts draw at the same width as the screen font are written in
+  those. Everything else goes into a subset font the app embeds itself
+  (`src/pdf/font-embedder.js`). Its ToUnicode map gives each glyph the
+  characters it stands for, so copying or searching the PDF returns the
+  text as typed.
 - **Editing existing text.** The app reads the page's content stream itself
   (`src/pdf/content-stream.js`) and works out where every character is drawn
   (`src/pdf/text-layout.js`): text matrices, spacing, font widths, and text
@@ -117,21 +176,29 @@ browser downloads about 7 MB of that, only when OCR is first used.
   a letterhead, is changed in a copy used only by that page. Pages with
   edits are shown from a copy made the same way as the download, so the
   screen shows what the file will contain (`src/pdf/preview.js`).
-- **Editing text in images.** OCR uses [Tesseract.js](https://tesseract.projectnaptha.com/)
-  (`src/ui/ocr.js`). Its WebAssembly engine and English language data are
-  served by the app, like the PDF.js files, and load the first time you
-  use it (about 7 MB). An image is decoded by drawing it alone with PDF.js,
-  so every image format a PDF can hold works (`src/ui/image-pixels.js`).
-  To change a line, the app paints over it with the surrounding colours,
-  saves a new copy of the image, and draws that copy instead of the
-  original, which then leaves the file (`src/pdf/image-text.js`).
+- **Reading text in images.** OCR uses Tesseract.js (`src/ui/ocr.js`). An
+  image is decoded by drawing it alone with PDF.js, so every image format a
+  PDF can hold works (`src/ui/image-pixels.js`). With **Detect
+  automatically**, Tesseract first finds the scripts in the image, at two
+  sizes. The app then reads the image with up to three likely sets of
+  languages and with English alone, and keeps the reading with the most
+  confidently read text. Each set is a detected script's language (or one
+  of yours, from your last choice or your browser's languages) together
+  with English, since most documents mix some in. Languages are passed to
+  Tesseract right-to-left scripts first, then Latin, then others; in tests,
+  that order kept digits and lines that other orders dropped
+  (`src/ocr/languages.js`).
+- **Editing text in images.** To change a line, the app paints over it with
+  the surrounding colours, saves a new copy of the image, and draws that
+  copy instead of the original, which then leaves the file
+  (`src/pdf/image-text.js`).
 - **Deleted pages are really gone.** pdf-lib's `copyPages` follows links and
   annotation back-references, so it can copy pages you deleted into the
   output without showing them. The export redirects those references to the
   matching kept page, or to nothing, and drops every unreferenced object
   before saving. See `src/pdf/hygiene.js`.
 
-## Known limitations (V1)
+## Known limitations
 
 - Encrypted or password-protected PDFs can't be opened. pdf-lib can't write
   them back.
@@ -140,19 +207,28 @@ browser downloads about 7 MB of that, only when OCR is first used.
   - document-level form data; fields still show their current appearance
   - named destinations
   - document metadata
-- Text uses the standard Helvetica, Times and Courier fonts, which cover
-  Latin-1 and common symbols. Other characters, such as ✓, emoji or CJK,
-  are saved as "?". The app warns while you type and after downloading.
-- Edited existing text is redrawn in a standard font, not the PDF's own
-  embedded font, so it can look slightly different from the text around it.
+- Characters none of the app's fonts has, such as emoji, are saved as "?".
+  The app warns while you type and after downloading.
+- Fonts in scripts other than Latin, Greek, Cyrillic and Hebrew:
+  - They have no italic, so italic text in them stays upright.
+  - Chinese, Japanese, Korean and Mongolian have no bold either.
+  - Serif and Mono apply to Latin, Greek, Cyrillic and Hebrew only. Other
+    scripts are always in Noto Sans (Tibetan in Noto Serif).
+- Edited existing text is redrawn in one of the app's fonts, not the PDF's
+  own embedded font, so it can look slightly different from the text around
+  it.
 - Edited text doesn't reflow. A longer replacement can run into the text
   after it on the same line; you can move it or make it smaller.
 - Some text can't be edited, and the app says why when you click it:
   - vertical text (some Chinese, Japanese and Korean documents)
   - fonts with encodings the editor can't read yet
 - Text in images:
-  - OCR reads English only, and printed text, not handwriting. Blurry or
-    tiny text may not be found.
+  - OCR reads printed text, not handwriting, and horizontal lines only.
+    Blurry or tiny text may not be found.
+  - **Detect automatically** reads each image up to four times, so it's
+    slower than choosing the languages. On short or unusual text it can
+    pick the wrong language; choosing the languages fixes that.
+  - At most three languages are read at a time.
   - The old words are painted over with the colours around them. On plain
     paper or flat colour that's invisible; on a busy photo it leaves a
     smooth patch.
@@ -170,3 +246,10 @@ browser downloads about 7 MB of that, only when OCR is first used.
   signature to reuse yet.
 - No undo yet. The original file is never changed, so you can always start
   over.
+
+## Licenses
+
+The fonts (Arimo, Tinos, Cousine and Noto) are under the SIL Open Font
+License 1.1; `scripts/prepare-assets.mjs` puts each license next to the
+fonts, in `public/fonts/licenses/`. The OCR language data and Tesseract.js
+are under the Apache License 2.0.

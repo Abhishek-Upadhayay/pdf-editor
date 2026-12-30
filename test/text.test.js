@@ -1,32 +1,89 @@
-import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { countUnsupported, parseHexColor, sanitizeText } from '../src/text.js';
+import { describe, expect, it } from 'vitest';
+import { parseHexColor } from '../src/text.js';
+import { parseRanges, rangesContain, standardCatalog } from '../src/text/catalog.js';
+import { normalizeText } from '../src/text/layout.js';
+import { fontsAvailable, testFonts } from './font-helpers.js';
 
-let helvetica;
-
-beforeAll(async () => {
-  const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  helvetica = new Set(font.getCharacterSet());
-});
-
-describe('sanitizeText', () => {
-  it('keeps Latin-1 text and line breaks', () => {
-    expect(sanitizeText('Café – €5\nÜber', helvetica)).toEqual({ text: 'Café – €5\nÜber', replaced: 0 });
-  });
-
-  it('replaces characters Helvetica cannot encode', () => {
-    expect(sanitizeText('OK ✓ 😀 日本', helvetica)).toEqual({ text: 'OK ? ? ??', replaced: 4 });
-  });
-
+describe('normalizeText', () => {
   it('normalizes line endings, tabs and decomposed accents', () => {
     const decomposed = 'Cafe\u0301';
-    expect(sanitizeText(`a\r\nb\rc\td ${decomposed}`, helvetica)).toEqual({ text: 'a\nb\nc    d Café', replaced: 0 });
+    expect(normalizeText(`a\r\nb\rc\td ${decomposed}`)).toBe('a\nb\nc    d Café');
+  });
+});
+
+describe('ranges', () => {
+  it('parses and searches code point ranges', () => {
+    const ranges = parseRanges('20-7e,a0,900-97f');
+    expect(ranges).toEqual([[0x20, 0x7e], [0xa0, 0xa0], [0x900, 0x97f]]);
+    expect(rangesContain(ranges, 0x41)).toBe(true);
+    expect(rangesContain(ranges, 0xa0)).toBe(true);
+    expect(rangesContain(ranges, 0xa1)).toBe(false);
+    expect(rangesContain(ranges, 0x915)).toBe(true);
+  });
+});
+
+describe('standard fonts only', () => {
+  it('covers Latin-1 and common symbols, nothing else', () => {
+    const catalog = standardCatalog();
+    expect(catalog.covers('Helvetica', 'é'.codePointAt(0))).toBe(true);
+    expect(catalog.covers('Helvetica', '€'.codePointAt(0))).toBe(true);
+    expect(catalog.covers('Helvetica', 'ж'.codePointAt(0))).toBe(false);
+    expect(catalog.covers('Helvetica', 'ह'.codePointAt(0))).toBe(false);
+  });
+});
+
+describe.runIf(fontsAvailable)('the font catalog', () => {
+  const { catalog } = testFonts();
+  const faceOf = (fontName, text) => catalog.faceForCluster(catalog.stack(fontName), [...text].map((c) => c.codePointAt(0)));
+
+  it('uses the standard font where its widths match the screen font', () => {
+    expect(faceOf('Helvetica', 'a')).toMatchObject({ kind: 'standard', standard: 'Helvetica' });
+    expect(faceOf('Times-Bold', '€')).toMatchObject({ kind: 'standard', standard: 'Times-Bold' });
+    // Arimo draws ƒ narrower than Helvetica does, so it's embedded from Arimo.
+    expect(faceOf('Helvetica', 'ƒ')).toMatchObject({ kind: 'embedded', file: 'Arimo-Regular.ttf' });
   });
 
-  it('counts unsupported characters', () => {
-    expect(countUnsupported('fine', helvetica)).toBe(0);
-    expect(countUnsupported('→→', helvetica)).toBe(2);
+  it('draws more Latin, Greek and Cyrillic with the screen font itself', () => {
+    expect(faceOf('Helvetica', 'ą')).toMatchObject({ file: 'Arimo-Regular.ttf' });
+    expect(faceOf('Times-Italic', 'ж')).toMatchObject({ file: 'Tinos-Italic.ttf' });
+    expect(faceOf('Courier-Bold', 'Ω')).toMatchObject({ file: 'Cousine-Bold.ttf' });
+    expect(faceOf('Helvetica', 'ệ')).toMatchObject({ file: 'Arimo-Regular.ttf' });
+  });
+
+  it('has a font for every script the editor reads', () => {
+    const samples = {
+      'हिन्दी': 'NotoSansDevanagari', 'বাংলা': 'NotoSansBengali', 'ਪੰਜਾਬੀ': 'NotoSansGurmukhi', 'ગુજરાતી': 'NotoSansGujarati',
+      'ଓଡ଼ିଆ': 'NotoSansOriya', 'தமிழ்': 'NotoSansTamil', 'తెలుగు': 'NotoSansTelugu', 'ಕನ್ನಡ': 'NotoSansKannada',
+      'മലയാളം': 'NotoSansMalayalam', 'සිංහල': 'NotoSansSinhala', 'العربية': 'NotoSansArabic', 'ไทย': 'NotoSansThai',
+      'ລາວ': 'NotoSansLao', 'ខ្មែរ': 'NotoSansKhmer', 'မြန်မာ': 'NotoSansMyanmar', 'བོད': 'NotoSerifTibetan',
+      'አማርኛ': 'NotoSansEthiopic', 'Հայ': 'NotoSansArmenian', 'ქართ': 'NotoSansGeorgian', '中文': 'NotoSansSC', 'ひらがな': 'NotoSansSC', '한국어': 'NotoSansKR',
+      '✓': 'NotoSansSymbols2',
+    };
+    for (const [text, font] of Object.entries(samples)) {
+      for (const ch of new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(text)) {
+        const face = faceOf('Helvetica', ch.segment);
+        expect(face?.file, `${ch.segment} in ${text}`).toMatch(new RegExp(`^${font}`));
+      }
+    }
+  });
+
+  it('uses bold script fonts for bold text, regular ones for italic', () => {
+    expect(faceOf('Helvetica-Bold', 'क')).toMatchObject({ file: 'NotoSansDevanagari-Bold.ttf' });
+    expect(faceOf('Helvetica-Oblique', 'क')).toMatchObject({ file: 'NotoSansDevanagari-Regular.ttf' });
+    expect(faceOf('Helvetica-Bold', '中')).toMatchObject({ file: 'NotoSansSC-Regular.ttf' });
+  });
+
+  it('keeps a cluster in one font', () => {
+    // "क्ष" is three characters, all Devanagari.
+    expect(faceOf('Helvetica', 'क्ष').file).toBe('NotoSansDevanagari-Regular.ttf');
+    // Joiners go with their cluster.
+    expect(faceOf('Helvetica', 'क्\u200d').file).toBe('NotoSansDevanagari-Regular.ttf');
+  });
+
+  it('knows which characters no font has', () => {
+    expect(catalog.covers('Helvetica', '😀'.codePointAt(0))).toBe(false);
+    expect(catalog.covers('Helvetica', 'ह'.codePointAt(0))).toBe(true);
+    expect(faceOf('Helvetica', '😀')).toBe(null);
   });
 });
 

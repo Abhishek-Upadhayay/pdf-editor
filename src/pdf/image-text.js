@@ -246,52 +246,112 @@ export function estimateColors(pixels, width, height, rect) {
   return { background, ink };
 }
 
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * Adds the image's resolution to a PNG (a pHYs chunk right after IHDR).
+ * Tesseract judges text sizes by resolution, and its script detection
+ * reads it only from the image.
+ * @param {Uint8Array} png
+ * @param {number} dpi
+ */
+export function withPngResolution(png, dpi) {
+  const IHDR_END = 8 + 25; // signature, then IHDR: length, type, 13 bytes, CRC
+  const perMeter = Math.round(dpi / 0.0254);
+  const chunk = new Uint8Array(21);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, 9);
+  chunk.set([0x70, 0x48, 0x59, 0x73], 4); // "pHYs"
+  view.setUint32(8, perMeter);
+  view.setUint32(12, perMeter);
+  chunk[16] = 1; // unit: metre
+  view.setUint32(17, crc32(chunk.subarray(4, 17)));
+  const out = new Uint8Array(png.length + chunk.length);
+  out.set(png.subarray(0, IHDR_END));
+  out.set(chunk, IHDR_END);
+  out.set(png.subarray(IHDR_END), IHDR_END + chunk.length);
+  return out;
+}
+
 export const rgbToHex = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 
 // ---------- OCR results ----------
 
 const HAS_TALL_LETTERS = /[A-Z0-9bdfhklt!?'"/\\()[\]{}|#$%&@]/;
 
+/** Guessed ink extents (em) for Latin text, when the real ones are unknown. */
+function guessInk(text) {
+  return { top: HAS_TALL_LETTERS.test(text) ? 0.72 : 0.53, bottom: /[gjpqy,;]/.test(text) ? -0.21 : 0, left: 0 };
+}
+
 /**
  * Turns an OCR line (in turned-image pixels) into what the editor needs: the
  * text, a region on the page, and the box to clean in the image.
+ *
+ * The text's size comes from comparing the height of its ink in the image
+ * with the height of the same text's ink in the font it will be drawn in
+ * (`ink`, from text/layout.js inkExtents), which works for any script.
+ * Tesseract's baseline is used when it agrees with that; for scripts
+ * without a baseline of their own (Chinese, Japanese), the ink decides.
  * @param {{ text: string, bbox: {x0,y0,x1,y1}, baseline: {x0,y0,x1,y1} }} line
  * @param {object} draw - the image draw (see text-layout.js)
  * @param {ReturnType<typeof screenOrientation>} orientation
+ * @param {{ top: number, bottom: number, left: number } | null} [ink] - em
  */
-export function lineFromOcr(line, draw, orientation) {
+export function lineFromOcr(line, draw, orientation, ink = null) {
   const text = line.text.replace(/\s+/g, ' ').trim();
   const { bbox, baseline } = line;
+  const extents = ink && ink.top > ink.bottom ? ink : guessInk(text);
   const toUser = (x, y) => pixelToUser(draw, ...orientation.fromTurned(x, y));
 
   // Baseline at the left and right edges of the box, in turned pixels.
   const slope = baseline.x1 !== baseline.x0 ? (baseline.y1 - baseline.y0) / (baseline.x1 - baseline.x0) : 0;
   const baseAt = (x) => baseline.y0 + slope * (x - baseline.x0);
-  const start = toUser(bbox.x0, baseAt(bbox.x0));
-  const end = toUser(bbox.x1, baseAt(bbox.x1));
+
+  // Font size in turned pixels, from the height above the baseline and
+  // from the full height of the ink.
+  const fromTop = Math.max(1, baseAt(bbox.x0) - bbox.y0) / Math.max(0.05, extents.top);
+  const fromFull = Math.max(1, bbox.y1 - bbox.y0) / Math.max(0.05, extents.top - extents.bottom);
+  const agree = Math.abs(fromTop - fromFull) <= 0.06 * fromFull;
+  const sizePx = agree ? fromTop : fromFull;
+  // Where the baseline is: Tesseract's when the sizes agree, else from the ink.
+  const baseOffset = agree ? 0 : bbox.y1 + extents.bottom * sizePx - baseAt(bbox.x0);
+  const baseY = (x) => baseAt(x) + baseOffset;
+  // The first glyph's ink starts a little after its origin.
+  const originX = bbox.x0 - extents.left * sizePx;
+
+  const start = toUser(originX, baseY(originX));
+  const end = toUser(bbox.x1, baseY(bbox.x1));
   const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
   const direction = length ? [(end[0] - start[0]) / length, (end[1] - start[1]) / length] : [1, 0];
 
   // One turned pixel upwards, in user space.
-  const above = toUser(bbox.x0, baseAt(bbox.x0) - 1);
+  const above = toUser(originX, baseY(originX) - 1);
   const upLength = Math.hypot(above[0] - start[0], above[1] - start[1]) || 1;
   const up = [(above[0] - start[0]) / upLength, (above[1] - start[1]) / upLength];
-
-  // Height above the baseline: capitals and ascenders are about 0.72 em in
-  // Helvetica-like fonts, lowercase-only text about 0.53 em.
-  const heightPx = Math.max(1, baseAt(bbox.x0) - bbox.y0);
-  const capRatio = HAS_TALL_LETTERS.test(text) ? 0.72 : 0.53;
-  const size = (heightPx * upLength) / capRatio;
-  const ascent = (heightPx * upLength) / size;
-  const descent = -Math.max(0, bbox.y1 - baseAt(bbox.x0)) * upLength / size;
+  const size = sizePx * upLength;
 
   const padding = Math.max(2, 0.15 * (bbox.y1 - bbox.y0));
   const corners = [[bbox.x0, bbox.y0], [bbox.x1, bbox.y0], [bbox.x0, bbox.y1], [bbox.x1, bbox.y1]].map(([x, y]) => orientation.fromTurned(x, y));
   return {
     text,
     region: { origin: start, direction, up, length, size },
-    ascent,
-    descent,
+    ascent: extents.top,
+    descent: extents.bottom,
     box: boxFromPixelPoints(draw, corners, padding),
     path: draw.path,
   };

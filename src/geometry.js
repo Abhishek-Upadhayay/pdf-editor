@@ -13,7 +13,7 @@ const EXACT = { 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] };
 const mod360 = (degrees) => ((degrees % 360) + 360) % 360;
 
 /** [cos, sin] of an angle in degrees, exact for multiples of 90. */
-function cosSin(degrees) {
+export function cosSin(degrees) {
   const angle = mod360(degrees);
   if (EXACT[angle]) return EXACT[angle];
   const radians = (angle * Math.PI) / 180;

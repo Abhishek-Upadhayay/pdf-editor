@@ -52,6 +52,7 @@ export function renderStaticAnnotations(container, page, viewport, images) {
       if (annotation.type === 'text') {
         el = document.createElement('div');
         el.className = 'static-annotation static-text';
+        el.dir = 'auto';
         el.textContent = annotation.text;
         el.style.color = annotation.color;
         applyFont(el, annotation);
@@ -68,12 +69,15 @@ export function renderStaticAnnotations(container, page, viewport, images) {
   );
 }
 
-/** Sizes a textarea to its content. */
+/**
+ * Sizes a textarea to its content. Its padding (see styles.css) gives the
+ * caret room at the end of lines, and tall scripts room above and below,
+ * without moving the text.
+ */
 function autosize(input) {
   input.style.width = '0px';
   input.style.height = '0px';
-  // 2 px of room for the caret at the end of the longest line.
-  input.style.width = `${input.scrollWidth + 2}px`;
+  input.style.width = `${input.scrollWidth}px`;
   input.style.height = `${input.scrollHeight}px`;
   input.parentElement.classList.toggle('is-empty', input.value.length === 0);
 }
@@ -146,6 +150,7 @@ export function createAnnotationLayer({
       input.tabIndex = -1;
       input.rows = 1;
       input.wrap = 'off';
+      input.dir = 'auto'; // right-to-left scripts align right, as in the PDF
       input.spellcheck = false;
       // Deleted existing text shows the original, struck through.
       input.placeholder = annotation.replaces ? annotation.replaces.text : 'Type here';

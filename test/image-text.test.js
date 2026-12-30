@@ -140,7 +140,8 @@ describe('lineFromOcr', () => {
     const draw = fullPage(612, 792); // one pixel per point
     const orientation = screenOrientation(draw, 0);
     const line = lineFromOcr(
-      { text: 'Total due', bbox: { x0: 100, y0: 80, x1: 300, y1: 106 }, baseline: { x0: 100, y0: 100, x1: 300, y1: 100 } },
+      // No descenders, so the ink ends at the baseline.
+      { text: 'Total due', bbox: { x0: 100, y0: 80, x1: 300, y1: 100 }, baseline: { x0: 100, y0: 100, x1: 300, y1: 100 } },
       draw,
       orientation,
     );
@@ -154,7 +155,7 @@ describe('lineFromOcr', () => {
     expect(x0).toBeLessThan(100);
     expect(y0).toBeLessThan(80);
     expect(x1).toBeGreaterThan(300);
-    expect(y1).toBeGreaterThan(106);
+    expect(y1).toBeGreaterThan(100);
     expect(line.path).toEqual([3]);
   });
 
@@ -166,5 +167,34 @@ describe('lineFromOcr', () => {
       screenOrientation(draw, 0),
     );
     expect(line.region.size).toBeCloseTo(10 / 0.53);
+  });
+
+  it('sizes text by its real ink, for any script', () => {
+    const draw = fullPage(612, 792);
+    // Hindi: vowel signs reach 0.95 em above the baseline, nothing below.
+    const line = lineFromOcr(
+      { text: 'हिन्दी', bbox: { x0: 100, y0: 81, x1: 200, y1: 100 }, baseline: { x0: 100, y0: 100, x1: 200, y1: 100 } },
+      draw,
+      screenOrientation(draw, 0),
+      { top: 0.95, bottom: 0, left: 0.05 },
+    );
+    expect(line.region.size).toBeCloseTo(20);
+    // The origin is one left side bearing before the first ink.
+    close(line.region.origin, [99, 692]);
+    expect(line.ascent).toBe(0.95);
+  });
+
+  it('places text from its ink when the baseline is off, as for Chinese', () => {
+    const draw = fullPage(612, 792);
+    // Ink from 0.88 em above to 0.12 em below the baseline; Tesseract
+    // put the baseline 4 px too low.
+    const line = lineFromOcr(
+      { text: '发票', bbox: { x0: 100, y0: 56, x1: 150, y1: 106 }, baseline: { x0: 100, y0: 104, x1: 150, y1: 104 } },
+      draw,
+      screenOrientation(draw, 0),
+      { top: 0.88, bottom: -0.12, left: 0 },
+    );
+    expect(line.region.size).toBeCloseTo(50);
+    expect(line.region.origin[1]).toBeCloseTo(792 - 100);
   });
 });

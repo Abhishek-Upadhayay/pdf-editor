@@ -16,14 +16,25 @@ export const TEXT_LINE_HEIGHT = 1.2;
 export const DEFAULT_TEXT_METRICS = Object.freeze({ lineHeight: TEXT_LINE_HEIGHT, baseline: 0.9467 });
 
 /**
- * The fonts text can be written in: pdf-lib's standard fonts. Each is shown
- * on screen in a font with the same character widths: Liberation Sans for
- * Helvetica, Tinos for Times, Cousine for Courier.
+ * The text styles: a family (sans, serif, mono) with bold and italic. Each
+ * is named after the standard PDF font that draws most Latin text in it.
+ * On screen it's shown in a font with the same character widths (Arimo for
+ * Helvetica, Tinos for Times, Cousine for Courier), followed by fonts for
+ * other scripts; text/catalog.js keeps the PDF in the same order.
  */
+export const OTHER_LATIN = Object.freeze({ sans: ['serif', 'mono'], serif: ['sans', 'mono'], mono: ['sans', 'serif'] });
+
+/** CSS family names of the screen fonts (registered by ui/fonts.js). */
+export const SCREEN_FAMILY = Object.freeze({ sans: 'PDFE Sans', serif: 'PDFE Serif', mono: 'PDFE Mono' });
+
+const cssStack = (family) =>
+  [`'${SCREEN_FAMILY[family]}'`, 'var(--pdfe-fallbacks)', ...OTHER_LATIN[family].map((other) => `'${SCREEN_FAMILY[other]}'`),
+    family === 'mono' ? 'monospace' : family === 'serif' ? 'serif' : 'sans-serif'].join(', ');
+
 export const FONT_FAMILIES = Object.freeze({
-  sans: { label: 'Sans', css: "'PDF Editor Sans', Helvetica, Arial, sans-serif", fonts: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'] },
-  serif: { label: 'Serif', css: "Tinos, 'Times New Roman', Times, serif", fonts: ['Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic'] },
-  mono: { label: 'Mono', css: "Cousine, 'Courier New', Courier, monospace", fonts: ['Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'] },
+  sans: { label: 'Sans', css: cssStack('sans'), fonts: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'] },
+  serif: { label: 'Serif', css: cssStack('serif'), fonts: ['Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic'] },
+  mono: { label: 'Mono', css: cssStack('mono'), fonts: ['Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'] },
 });
 
 export const DEFAULT_FONT = 'Helvetica';
@@ -58,33 +69,6 @@ export function metricsFor(textMetrics, name) {
 
 export const MIN_FONT_SIZE = 6;
 export const MAX_FONT_SIZE = 144;
-
-/**
- * Prepares text for a font that only covers some characters (Helvetica uses
- * WinAnsi encoding). Unsupported characters become "?".
- * @param {string} text
- * @param {Set<number>} supported - code points the font can encode
- * @returns {{ text: string, replaced: number }}
- */
-export function sanitizeText(text, supported) {
-  const normalized = text.normalize('NFC').replace(/\r\n?/g, '\n').replace(/\t/g, '    ');
-  let out = '';
-  let replaced = 0;
-  for (const char of normalized) {
-    if (char === '\n' || supported.has(char.codePointAt(0))) {
-      out += char;
-    } else {
-      out += '?';
-      replaced += 1;
-    }
-  }
-  return { text: out, replaced };
-}
-
-/** Number of characters in `text` that the font can't encode. */
-export function countUnsupported(text, supported) {
-  return sanitizeText(text, supported).replaced;
-}
 
 /**
  * Parses "#rrggbb" into 0–1 channels. Anything else is black.

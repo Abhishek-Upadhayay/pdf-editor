@@ -66,7 +66,7 @@ describe('editPageContent with images', () => {
 
   it('only changes the page it edits when an image is shared', async () => {
     const doc = await PDFDocument.create();
-    const image = await doc.embedPng(makeScanImage());
+    const image = await doc.embedPng(makeScanImage({}));
     for (let i = 0; i < 2; i++) doc.addPage([612, 792]).drawImage(image, { x: 0, y: 0, width: 612, height: 792 });
     const loaded = await PDFDocument.load(await doc.save());
     const [scan] = layoutPageText(loaded.getPage(0)).images;
