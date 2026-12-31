@@ -33,11 +33,14 @@ import { flash, leave } from './ui/motion.js';
 import { hasTextImages } from './ui/ocr.js';
 import { createOcrPanel } from './ui/ocr-panel.js';
 import { measureTextMetrics } from './ui/text-metrics.js';
+import { createThemeSwitch } from './ui/theme.js';
 import { createThumbnails } from './ui/thumbnails.js';
 import { showToast } from './ui/toast.js';
 import { createViewer, currentPage } from './ui/viewer.js';
 
 const $ = (id) => document.getElementById(id);
+
+createThemeSwitch($('btn-theme'));
 
 const store = createStore({
   /** @type {Map<string, { id: string, name: string, pdfjsDoc: any, pdflibDoc: any }>} */
@@ -152,7 +155,7 @@ async function loadAndShow(files, mode) {
       dirty: true,
     });
     const count = added.length === 1 ? '1 page' : `${added.length} pages`;
-    showToast(`Added ${count} at the end.`);
+    showToast(`Added ${count} at the end.`, { type: 'success' });
     return;
   }
 
@@ -234,7 +237,7 @@ async function download() {
     flash(downloadButton, 'is-done', 1800);
     if (replacedCharacters > 0) {
       const count = replacedCharacters === 1 ? '1 character' : `${replacedCharacters} characters`;
-      showToast(`Downloaded. ${count} that no available font has ${replacedCharacters === 1 ? 'was' : 'were'} saved as “?”.`);
+      showToast(`Downloaded. ${count} that no available font has ${replacedCharacters === 1 ? 'was' : 'were'} saved as “?”.`, { type: 'warning', timeout: 8000 });
     }
     // Edits made while the file was being built are still unsaved.
     store.set((state) => ({ dirty: state.pages === pages ? false : state.dirty }));
@@ -281,7 +284,7 @@ function deleteCurrentPage() {
   editPages((pages) => deletePage(pages, id), {
     currentPageId: pageAfterDeletion(state.pages, id),
   });
-  showToast(`Deleted page ${index + 1}.`);
+  showToast(`Deleted page ${index + 1}.`, { type: 'success' });
 }
 
 pageButtons.delete.addEventListener('click', deleteCurrentPage);
@@ -413,7 +416,7 @@ boldButton.addEventListener('click', () => changeFont({ bold: boldButton.getAttr
 italicButton.addEventListener('click', () => changeFont({ italic: italicButton.getAttribute('aria-pressed') !== 'true' }));
 restoreButton.addEventListener('click', () => {
   annotationLayer.restoreSelected();
-  showToast('Original text restored.');
+  showToast('Original text restored.', { type: 'success' });
 });
 
 fontSizeInput.addEventListener('input', () => {

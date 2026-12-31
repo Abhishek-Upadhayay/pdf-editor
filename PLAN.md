@@ -61,6 +61,9 @@ src/ui/inspector.js      the right-hand panel: selection, page details (V1.3)
 src/ui/fonts.js          registers the fonts with the browser (V1.3)
 src/ui/toast.js          status and error messages (aria-live)
 src/ui/motion.js         waits for CSS animations: exits, entrances (V1.7)
+src/ui/theme.js          the light and dark themes and their switch (V1.8)
+src/trusted-types.js     Trusted Types policy: own-origin scripts only (V1.8)
+public/theme.js          picks the theme before the page is drawn (V1.8)
 scripts/prepare-assets.mjs  copies and downloads the files served same-origin
 ```
 
@@ -455,6 +458,86 @@ interface attractive while keeping it professional, in the frontend only.
 - **Reduced motion.** With `prefers-reduced-motion`, animations and
   transitions take 1 ms and decorative loops are left out. Spinners keep
   turning, as they say that work is going on.
+
+## V1.8: Color, a dark theme, and security
+
+Added after V1.7 at the user's request: more color while staying
+professional, a dark theme, and a security review.
+
+### Color and themes
+
+- **Brand.** A blue-to-violet gradient (#3b6cf6 → #6a4ff0 → #9d4ef2) on
+  the logo, a line along the top bar, main buttons, the current page's
+  ring, the progress bar, the scanner light and the welcome card's icon
+  and heading. Kept off text boxes and the page.
+- **A color per tool**, on its icon: Add PDF green, rotate amber, move
+  sky, Edit text blue, Add text teal, signature violet (delete turns red
+  on hover only). Hover and "on" states are tints of the same color
+  (`color-mix`). Messages are colored by kind, with an icon: information
+  blue, done green, warning amber, error red.
+- **Dark theme.** Every interface color is a custom property;
+  `:root[data-theme='dark']` sets the dark values, and `color-scheme`
+  turns native controls dark. Pages, text boxes and the outlines over
+  existing text keep their light colors: they're on paper.
+- **No flash.** A plain, blocking script (`public/theme.js`, relative URL
+  so any base path works) sets `data-theme` before the first paint: the
+  saved choice, or else the system's. Inline scripts are out because of
+  the CSP. Until a choice is made, the theme follows system changes.
+  Switching eases colors over for 260 ms.
+
+### Security review
+
+Found and fixed:
+
+- **Saved files kept active content** from the original pages:
+  - actions on opening and closing a page (/AA)
+  - form-field scripts
+  - links that run JavaScript, launch programs, submit or import data,
+    play media or open other files (GoToR and Launch to a network path
+    can leak Windows credentials)
+  - `file:` links
+
+  `removeActiveContent()` drops them; links to pages and to web and mail
+  addresses stay. Document-level scripts were already left behind, since
+  the output gets a new catalog.
+- **No clickjacking protection.** `frame-ancestors` can't be set in a
+  `<meta>` tag. The header policy has `frame-ancestors 'none'`, plus
+  `X-Frame-Options: DENY`.
+- **Headers were only documented.** `vite.config.js` now defines them
+  once:
+  - `npm run preview` sends them, so the browser tests run under them,
+    workers included.
+  - The dev server sends all but the CSP.
+  - The build writes `dist/_headers`.
+
+  Added: nosniff, `Referrer-Policy`, a `Permissions-Policy` turning off
+  unused features, COOP and CORP.
+- **Trusted Types.** The page's policy requires them; the default policy
+  approves no HTML and only same-origin script URLs. The two places that
+  inserted fixed HTML strings now build elements. Trusted Types are kept
+  out of the header policy: Tesseract's worker loads its engine with
+  `importScripts()`, which they would block in the worker.
+- **Memory exhaustion.**
+  - PDFs over 300 MB are refused before they're read; a tab that runs out
+    of memory loses all unsaved edits.
+  - Signature images are checked for size (50 megapixels) after loading
+    and before decoding. A 25 KB PNG of 100 megapixels decodes to 400 MB.
+- **Download names.** Path separators, reserved punctuation, control
+  characters and bidi controls ("invoice‮fdp.exe") become "_". Names
+  are capped at 120 characters.
+
+Checked and fine:
+- no `eval` and no network requests to other origins
+- text from files always set as text
+- preferences parsed defensively
+- PDF.js 6, which has no `eval`-based font path (the CVE-2024-4367 class),
+  with XFA off
+- `npm audit`: no known vulnerabilities
+- no secrets in the repository
+- asset downloads pinned by SHA-256
+
+On GitHub, secret scanning and push protection were already on.
+`SECURITY.md` says how to report a problem.
 
 ## Candidates for V2
 
