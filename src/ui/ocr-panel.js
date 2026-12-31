@@ -1,4 +1,5 @@
 import { languageByCode, languageForRegion, languageName, languagesForLocales } from '../ocr/languages.js';
+import { leave } from './motion.js';
 import { MAX_LANGUAGES, describeLanguages, findTextInImages, hasTextImages, loadOcrManifest } from './ocr.js';
 import { showToast } from './toast.js';
 
@@ -58,6 +59,10 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
 
   let choice = loadChoice();
   let running = false;
+  /** The page being prepared, while it is. */
+  let runningKey = null;
+  /** The scanner's light over the page being prepared (styles.css). */
+  let scan = null;
   // Languages changed while reading: read again when done.
   let readAgain = false;
   /** Lines found per source page: `${sourceId}:${index}` -> result */
@@ -90,6 +95,23 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
       // For tests and troubleshooting, not shown.
       status.dataset.languages = result ? result.languages.join('+') : '';
       status.classList.remove('is-error');
+      status.classList.toggle('is-ready', Boolean(result?.lines.length));
+    }
+    showScan(running && page !== null && key(page) === runningKey);
+  }
+
+  function showScan(on) {
+    if (on && !scan) {
+      scan = document.createElement('div');
+      scan.className = 'scan-overlay';
+      scan.setAttribute('aria-hidden', 'true');
+      const beam = document.createElement('div');
+      beam.className = 'scan-beam';
+      scan.append(beam);
+      $('page-stage').append(scan);
+    } else if (!on && scan) {
+      leave(scan);
+      scan = null;
     }
   }
 
@@ -104,6 +126,7 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
     if (!page || running) return;
     const source = getSource(page);
     running = true;
+    runningKey = key(page);
     update();
     progress.hidden = false;
     progressBar.style.width = '4%';
@@ -129,10 +152,12 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
       running = false;
       update();
       status.textContent = 'This page couldn\'t be prepared for editing.';
+      status.classList.remove('is-ready');
       status.classList.add('is-error');
       showToast('This page couldn\'t be prepared for editing.', { type: 'error' });
     } finally {
       running = false;
+      runningKey = null;
       progress.hidden = true;
       update();
     }

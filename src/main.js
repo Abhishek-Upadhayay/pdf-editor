@@ -27,6 +27,7 @@ import { createHinglishInput } from './ui/hinglish-input.js';
 import { createImageCleaner } from './ui/image-pixels.js';
 import { loadImageFile } from './ui/images.js';
 import { createInspectorUpdater } from './ui/inspector-state.js';
+import { flash, leave } from './ui/motion.js';
 import { hasTextImages } from './ui/ocr.js';
 import { createOcrPanel } from './ui/ocr-panel.js';
 import { measureTextMetrics } from './ui/text-metrics.js';
@@ -119,7 +120,7 @@ function loadFiles(fileList, mode) {
 
 async function loadAndShow(files, mode) {
   const label = files.length === 1 ? `“${files[0].name}”` : `${files.length} files`;
-  const progress = showToast(`${mode === 'append' ? 'Adding' : 'Opening'} ${label}…`, { timeout: 0 });
+  const progress = showToast(`${mode === 'append' ? 'Adding' : 'Opening'} ${label}…`, { timeout: 0, busy: true });
   const loaded = [];
   try {
     for (const file of files) {
@@ -132,7 +133,7 @@ async function loadAndShow(files, mode) {
       }
     }
   } finally {
-    progress.remove();
+    leave(progress);
   }
   if (loaded.length === 0) return;
 
@@ -227,6 +228,8 @@ async function download() {
       fonts: await textFonts(),
     });
     downloadBytes(bytes, outputFileName(pages, sources));
+    // The button's icon turns into a check for a moment.
+    flash(downloadButton, 'is-done', 1800);
     if (replacedCharacters > 0) {
       const count = replacedCharacters === 1 ? '1 character' : `${replacedCharacters} characters`;
       showToast(`Downloaded. ${count} that no available font has ${replacedCharacters === 1 ? 'was' : 'were'} saved as “?”.`);

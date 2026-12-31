@@ -1,6 +1,7 @@
 import { displaySize, dropIndexToTarget } from '../model.js';
 import { contentKey } from '../pdf/page-edits.js';
 import { renderStaticAnnotations } from './annotations.js';
+import { settle } from './motion.js';
 
 const FALLBACK_WIDTH = 160;
 const DRAG_TYPE = 'application/x-pdf-editor-page';
@@ -62,15 +63,20 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
         const item = items.get(entry.target.dataset.pageId);
         if (!item) continue;
         item.visible = entry.isIntersecting;
+        // Pages in view that aren't drawn yet shimmer until they are.
+        item.frame.classList.toggle('is-loading', item.visible && !item.img.hasAttribute('src'));
         if (item.visible) schedule(item);
       }
     },
     { root: scrollRoot, rootMargin: '400px 0px' },
   );
 
-  function createItem(page) {
+  function createItem(page, stagger = 0) {
     const li = document.createElement('li');
-    li.className = 'thumb-item';
+    // A new page slides in (once: moving it later doesn't replay that).
+    li.className = 'thumb-item is-new';
+    li.style.setProperty('--stagger', String(stagger));
+    settle(li, 'is-new');
     li.dataset.pageId = page.id;
     li.setAttribute('role', 'option');
     li.draggable = true;
@@ -82,6 +88,11 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
     img.className = 'thumb-image';
     img.alt = '';
     img.draggable = false;
+    // The drawn page fades in over the loading shimmer.
+    img.addEventListener('load', () => {
+      frame.classList.remove('is-loading');
+      img.classList.add('is-loaded');
+    });
     // Annotations are drawn over the image, at the page's natural size, and
     // the whole overlay is scaled down to the thumbnail.
     const overlay = document.createElement('span');
@@ -175,12 +186,13 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
     const seen = new Set();
     const currentBefore = prev?.pages.findIndex((p) => p.id === prev.currentPageId);
     const currentNow = state.pages.findIndex((p) => p.id === state.currentPageId);
+    let added = 0;
 
     state.pages.forEach((page, index) => {
       seen.add(page.id);
       let item = items.get(page.id);
       if (!item) {
-        item = createItem(page);
+        item = createItem(page, Math.min(added++, 8));
         items.set(page.id, item);
         observer.observe(item.li);
       }
@@ -193,6 +205,7 @@ export function createThumbnails({ store, list, scrollRoot, getPdfPage, onMove }
       // until the new one replaces it.
       if (item.renderedGeometry && item.renderedGeometry !== geometryKey(page)) {
         item.img.removeAttribute('src');
+        item.frame.classList.toggle('is-loading', item.visible);
         item.renderedKey = null;
         item.renderedGeometry = null;
       }
