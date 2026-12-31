@@ -5,6 +5,7 @@ import { standardCatalog } from '../text/catalog.js';
 import { createTextWriter } from './draw-text.js';
 import { applyPageEdits } from './page-edits.js';
 import {
+  removeActiveContent,
   removeUnreachableObjects,
   rewireStrayPageReferences,
   sourceTagKey,
@@ -74,6 +75,8 @@ export async function buildPdf({
   }
 
   await drawing.finish();
+  // No scripts or actions that open files: the output is safe to share.
+  removeActiveContent(out);
   rewireStrayPageReferences(out);
   await out.flush();
   removeUnreachableObjects(out);
@@ -120,9 +123,22 @@ function createAnnotationDrawer(out, { images, textMetrics, fonts }) {
   };
 }
 
-/** "report.pdf" -> "report-edited.pdf", named after the first page's file. */
+/** Longest name kept, in characters: file systems allow about 255 bytes. */
+const MAX_NAME = 120;
+
+/**
+ * "report.pdf" -> "report-edited.pdf", named after the first page's file.
+ * Characters file systems reject or treat specially (path separators,
+ * control characters, reserved punctuation, bidi controls that can disguise
+ * an extension) become "_"; leading dots and trailing dots and spaces go.
+ */
 export function outputFileName(pages, sources) {
   const name = sources.get(pages[0]?.sourceId)?.name ?? 'document.pdf';
-  const base = name.replace(/\.pdf$/i, '') || 'document';
-  return `${base}-edited.pdf`;
+  const base = [...name.replace(/\.pdf$/i, '')]
+    .map((ch) => (/[\p{Cc}\p{Cf}<>:"/\\|?*]/u.test(ch) ? '_' : ch))
+    .join('')
+    .replace(/^[\s.]+|[\s.]+$/g, '')
+    .slice(0, MAX_NAME)
+    .trim();
+  return `${base || 'document'}-edited.pdf`;
 }

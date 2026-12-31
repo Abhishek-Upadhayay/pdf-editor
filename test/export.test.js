@@ -2,8 +2,9 @@ import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildPdf, outputFileName } from '../src/pdf/export.js';
 import { regionFromTextItem } from '../src/pdf/text-layout.js';
-import { makeLabelledPdf, makeSignaturePng } from './fixtures.js';
+import { makeHostilePdf, makeLabelledPdf, makeSignaturePng } from './fixtures.js';
 import {
+  activeContent,
   allObjects,
   decodedStreams,
   fileContainsText,
@@ -283,5 +284,36 @@ describe('outputFileName', () => {
     expect(outputFileName([{ sourceId: 'a' }], sources)).toBe('Report-edited.pdf');
     expect(outputFileName([{ sourceId: 'b' }, { sourceId: 'a' }], sources)).toBe('other-edited.pdf');
     expect(outputFileName([{ sourceId: 'x' }], sources)).toBe('document-edited.pdf');
+  });
+
+  it('only uses characters that are safe in a file name', () => {
+    const named = (name) => outputFileName([{ sourceId: 'a' }], new Map([['a', { name }]]));
+    expect(named('../../etc/passwd.pdf')).toBe('_.._etc_passwd-edited.pdf');
+    expect(named('a<b>:c"d|e?f*g\\h.pdf')).toBe('a_b__c_d_e_f_g_h-edited.pdf');
+    // A right-to-left override could make "invoice‮fdp.exe" look like a PDF.
+    expect(named('invoice\u202Efdp.exe.pdf')).toBe('invoice_fdp.exe-edited.pdf');
+    expect(named('line\nbreak.pdf')).toBe('line_break-edited.pdf');
+    expect(named('...pdf')).toBe('document-edited.pdf');
+    expect(named(`${'x'.repeat(300)}.pdf`)).toBe(`${'x'.repeat(120)}-edited.pdf`);
+    // Other scripts are fine.
+    expect(named('निदेशालय पत्र.pdf')).toBe('निदेशालय पत्र-edited.pdf');
+  });
+});
+
+describe('buildPdf removes active content', () => {
+  it('saves no scripts, launches or remote files, and keeps web links and page links', async () => {
+    const sources = await loadSources([['a', await makeHostilePdf(), 'hostile.pdf']]);
+    const { bytes } = await buildPdf({ pages: [page('a', 0), page('a', 1)], sources });
+    const { doc: out, dicts, actionTypes, uris, triggers, openAction, namedScripts } = await activeContent(bytes);
+    expect(actionTypes).toEqual(['GoTo', 'URI', 'URI']);
+    expect(uris).toEqual(['https://example.com/next', 'https://example.com/report']);
+    expect(triggers).toBe(false);
+    expect(openAction).toBe(false);
+    expect(namedScripts).toBe(false);
+    // The page link still goes to page 2; the links themselves stay.
+    const goTo = dicts.find((dict) => dict.get(PDFName.of('S')) === PDFName.of('GoTo'));
+    expect(goTo.lookup(PDFName.of('D')).get(0)).toBe(out.getPages()[1].ref);
+    const links = dicts.filter((dict) => dict.get(PDFName.of('Subtype')) === PDFName.of('Link'));
+    expect(links).toHaveLength(6);
   });
 });

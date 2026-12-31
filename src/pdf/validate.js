@@ -8,6 +8,22 @@ export class UserFacingError extends Error {
 
 const PDF_HEADER = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
 
+/** Largest PDF the editor opens. */
+export const MAX_PDF_BYTES = 300 * 1024 * 1024;
+
+/**
+ * Refuses a file too large to edit, before anything reads it: a PDF is held
+ * several times over in memory (its bytes, two parsed copies, the
+ * rendering worker's), and a tab that runs out of memory loses every
+ * unsaved edit.
+ * @param {{ name: string, size: number }} file
+ */
+export function assertNotTooLarge(file) {
+  if (file.size > MAX_PDF_BYTES) {
+    throw new UserFacingError(`“${file.name}” is too large to edit here (over ${MAX_PDF_BYTES / 1024 / 1024} MB).`);
+  }
+}
+
 /**
  * True if the "%PDF-" header appears in the first 1 KB. The PDF spec, and
  * real-world files, allow some junk before the header.

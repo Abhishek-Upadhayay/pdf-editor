@@ -2,8 +2,10 @@ import { PDFDocument } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_PDF_BYTES,
   UserFacingError,
   assertNotEncrypted,
+  assertNotTooLarge,
   describeLoadError,
   looksLikePdf,
 } from '../src/pdf/validate.js';
@@ -65,5 +67,13 @@ describe('describeLoadError', () => {
     const wrapped = describeLoadError(new TypeError('x is undefined'), 'a.pdf');
     expect(wrapped.message).toBe('Couldn\'t open “a.pdf”. The file may be damaged.');
     expect(wrapped.cause).toBeInstanceOf(TypeError);
+  });
+});
+
+describe('assertNotTooLarge', () => {
+  it('refuses files over the limit before they are read, with a message to show', () => {
+    expect(() => assertNotTooLarge({ name: 'ok.pdf', size: MAX_PDF_BYTES })).not.toThrow();
+    expect(() => assertNotTooLarge({ name: 'huge.pdf', size: MAX_PDF_BYTES + 1 })).toThrow(UserFacingError);
+    expect(() => assertNotTooLarge({ name: 'huge.pdf', size: MAX_PDF_BYTES + 1 })).toThrow('“huge.pdf” is too large to edit here (over 300 MB).');
   });
 });

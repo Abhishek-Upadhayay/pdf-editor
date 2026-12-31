@@ -1,3 +1,5 @@
+// First, so the Trusted Types policy exists before anything starts a worker.
+import './trusted-types.js';
 import {
   createPagesFromSource,
   deletePage,

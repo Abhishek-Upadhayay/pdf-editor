@@ -76,7 +76,12 @@ export function createHinglishInput({ load, onChange }) {
   list.className = 'hinglish-options';
   const help = document.createElement('div');
   help.className = 'hinglish-help';
-  help.innerHTML = '<kbd>Space</kbd> Hindi · <kbd>↑</kbd><kbd>↓</kbd> other spellings · <kbd>Esc</kbd> keep English';
+  const kbd = (key) => {
+    const el = document.createElement('kbd');
+    el.textContent = key;
+    return el;
+  };
+  help.append(kbd('Space'), ' Hindi · ', kbd('↑'), kbd('↓'), ' other spellings · ', kbd('Esc'), ' keep English');
   popup.append(list, help);
   document.body.append(popup);
 
