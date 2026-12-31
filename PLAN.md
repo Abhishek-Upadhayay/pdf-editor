@@ -35,8 +35,10 @@ src/geometry.js          coordinate helpers (unit-tested)
 src/text.js              text styles: font families and names, screen fonts
 src/text/catalog.js      which font draws each character (V1.3)
 src/text/layout.js       shaping, bidi and line layout for the export (V1.3)
+src/text/match.js        how wide to draw a replacement for a PDF's text (V1.6)
 src/ocr/languages.js     OCR languages: names, order, defaults (V1.3)
 src/ocr/results.js       OCR results: cells, scores, scale, turning (V1.4)
+src/ocr/font-match.js    the editor style that text in a picture looks like (V1.6)
 src/hinglish/            Hinglish to Hindi: sounds, typing model, dictionary (V1.5)
 src/ui/hinglish-input.js Hinglish typing in text boxes, with suggestions (V1.5)
 src/pdf/pdfjs.js         PDF.js setup: worker, same-origin asset URLs
@@ -53,7 +55,8 @@ src/ui/viewer.js         main page view: render, zoom, annotation overlay
 src/ui/annotations.js    text and image elements: select, drag, resize, edit
 src/ui/existing-text.js  clickable outlines over existing text (V1.1)
 src/ui/ocr.js            OCR with Tesseract.js (V1.2, languages in V1.3)
-src/ui/ocr-panel.js      the "Text in images" panel and language dialog (V1.3)
+src/ui/ocr-panel.js      the "Page text" panel and language dialog (V1.3, V1.6)
+src/ui/font-render.js    draws text in the editor's styles, for matching (V1.6)
 src/ui/inspector.js      the right-hand panel: selection, page details (V1.3)
 src/ui/fonts.js          registers the fonts with the browser (V1.3)
 src/ui/toast.js          status and error messages (aria-live)
@@ -352,6 +355,67 @@ typed in English letters ("Hinglish", as on a phone) become Hindi.
   Ctrl+Z undoes it. Space and punctuation convert and then type
   themselves; Enter and Tab only convert. Words finished before the word
   list loads are converted when it has, also after editing ends.
+
+## V1.6: Keeping the original look
+
+Added after V1.5 at the user's request: a changed line should look like
+the text it replaces, so an edit can't be spotted. And the interface
+should say what is happening in plain words ("Ready to edit"), not how
+("Found 23 lines in Hindi and English").
+
+- **Fonts.** The match is one of the editor's own fonts: Arimo, Tinos and
+  Cousine (the widths of Helvetica, Times and Courier), and Noto for other
+  scripts. Rejected: the PDF's own embedded fonts, which are usually
+  subsets without the new letters (a V2 candidate); font identification
+  services, which would send the page away; a large font library, at
+  hundreds of MB.
+- **Scans: style by comparison.** `src/ocr/font-match.js` draws the words
+  OCR read in each candidate style (`src/ui/font-render.js`, a canvas with
+  the editor's fonts) and compares each drawing with the picture of the
+  word: correlation on a 24-row grid, less 0.5 × |log of the ratio of
+  their ink|. Drawings are first blurred as much as the picture is (the
+  best of four blurs), or every soft scan looks bolder than its print.
+- **Family per page, weight and slant per line.** Documents rarely mix
+  families, a short word says little, and headings and names are often
+  bold. The family comes from up to 16 longer Latin words that OCR is sure
+  of (confidence 80 or more), in lines that are mostly Latin: on a Hindi
+  page, a Hindi word misread as "Red" had made the whole page serif. Pages
+  without such words stay sans. Italic is tried only on Latin lines. A
+  style must beat the plain one by 0.006.
+- **Width.** The median ratio of the picture's word widths to the drawn
+  ones gives `scaleX` (0.85 to 1.15; within 2% counts as 1). Lines under 8
+  characters take the page's ratio. On screen it's a CSS transform; in the
+  PDF, part of the text matrix.
+- **Spacing.** A line is justified if its gaps are over 0.12 em wider than
+  the font's, or if it ends where at least 3 other lines of several words
+  end, compared square to the text (the page's skew comes from the
+  baselines). Justified lines get `fitWidth`, the width they span: a
+  changed line's spaces are widened, or narrowed by up to 0.05 em, to span
+  it, if its text fills at least 70% of it. Other lines get `wordSpacing`,
+  how much wider than the font's their gaps are (−0.15 to 0.4 em), so the
+  words that don't change stay where they were. The letter fixture's
+  subject line is spread by 0.1 em per gap, under the threshold: the
+  margin rule is what finds it.
+- **Existing PDF text.** `src/text/match.js` compares how wide the PDF
+  draws the characters (spaces and spacing left out) with the editor
+  font, for `scaleX`. A line is justified if its gaps are over 0.03 em
+  wider than its own font's spaces, or, in PDFs that place words apart
+  without space characters, 0.12 em wider than the editor font's.
+- **No double text.** Until the page is drawn again without the old line,
+  the new text box is filled with the paper colour around it (the median
+  of a ring of pixels just outside the box). Before, the old and the new
+  text showed on top of each other for a moment (about 0.4 s on the
+  letter).
+- **Interface.** "Text in images" became "Page text", shown only on pages
+  whose text is part of a picture. It says "Preparing page for editing…",
+  then "Ready to edit. Click any text on the page to change it." The
+  language choice moved under Options, as "Document language:
+  Automatic", with "Prepare page again". Success toasts are gone, and all
+  editable text has the same outline. Kept: the language choice, which
+  some documents still need.
+- **Accuracy.** On drawn scans of 12 styles at 3 sizes and bold Hindi, the
+  style was right in 42 of 42 at 0.6 px blur, 41 at 1.0 px and about 37
+  at 1.4 px.
 
 ## Candidates for V2
 

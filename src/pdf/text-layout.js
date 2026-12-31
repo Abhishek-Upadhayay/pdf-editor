@@ -250,6 +250,7 @@ function run(context, startState, found, problems, activeForms) {
         font,
         renderMode: gs.renderMode,
         color,
+        space: font.isWordSpace(code, length),
       });
       tm = multiply([1, 0, 0, 1, tx, 0], tm);
     }

@@ -1,5 +1,6 @@
 import { Encodings, Font as StandardFontMetrics } from '@pdf-lib/standard-fonts';
 import bidiFactory from 'bidi-js';
+import { justifiedSpacing } from '../text.js';
 import { isIgnorable } from './catalog.js';
 
 /**
@@ -298,7 +299,7 @@ const mirror = (text) => [...text].map((ch) => bidi.getMirroredCharacter(ch) ?? 
  * @param {{ catalog: import('./catalog.js').FontCatalog, getFont: (file: string) => Promise<any> }} fonts
  * @returns {Promise<TextLayout>}
  */
-export async function layoutText(rawText, fontName, { catalog, getFont }) {
+export async function layoutText(rawText, fontName, { catalog, getFont }, { wordSpacing = 0 } = {}) {
   const text = normalizeText(rawText);
   const faces = catalog.stack(fontName);
   const direction = baseDirection(text);
@@ -379,6 +380,10 @@ export async function layoutText(rawText, fontName, { catalog, getFont }) {
           }
         }
       }
+      if (wordSpacing) {
+        // Like CSS word-spacing: after every space and no-break space.
+        for (const glyph of run.glyphs) if (glyph.unicode === ' ' || glyph.unicode === '\u00a0') glyph.advance += wordSpacing;
+      }
       run.width = run.glyphs.reduce((n, g) => n + g.advance, 0);
       delete run.clusters;
       delete run.spaceAdvance;
@@ -391,6 +396,36 @@ export async function layoutText(rawText, fontName, { catalog, getFont }) {
     });
   }
   return { direction, replaced, lines: out };
+}
+
+/** Spaces before a line's last visible character: those justification widens. */
+export function countSpaces(line) {
+  const text = line.replace(/[\u0020\u00a0]+$/, '');
+  return (text.match(/[\u0020\u00a0]/g) ?? []).length;
+}
+
+/**
+ * Lays out a text annotation as both the screen and the PDF show it: in its
+ * font, with its own word spacing (`wordSpacing`, em), or for justified
+ * text (`fitWidth`, single lines only) the word spacing that makes it span
+ * that width.
+ * @returns {Promise<TextLayout & { wordSpacing: number }>}
+ */
+export async function layoutAnnotationText(annotation, fonts) {
+  if (!annotation.fitWidth) {
+    const wordSpacing = annotation.wordSpacing ?? 0;
+    return { ...(await layoutText(annotation.text, annotation.font, fonts, { wordSpacing })), wordSpacing };
+  }
+  const natural = await layoutText(annotation.text, annotation.font, fonts);
+  const lines = normalizeText(annotation.text).split('\n');
+  if (lines.length !== 1 || natural.lines.length !== 1) return { ...natural, wordSpacing: 0 };
+  const wordSpacing = justifiedSpacing(natural.lines[0].width, countSpaces(lines[0]), {
+    fontSize: annotation.fontSize,
+    scaleX: annotation.scaleX ?? 1,
+    fitWidth: annotation.fitWidth,
+  });
+  if (!wordSpacing) return { ...natural, wordSpacing: 0 };
+  return { ...(await layoutText(annotation.text, annotation.font, fonts, { wordSpacing })), wordSpacing };
 }
 
 /**

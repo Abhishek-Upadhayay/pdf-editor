@@ -73,7 +73,7 @@ test('reading text in images (OCR) runs on this device too', async ({ page, base
   await waitForThumbnails(page, 1);
   // A scanned page is read as soon as Edit text is on.
   await startEditingText(page);
-  const line = page.getByRole('button', { name: 'Edit text in image: Total due: 1,250.00' });
+  const line = page.getByRole('button', { name: 'Edit text: Total due: 1,250.00' });
   await expect(line).toBeVisible({ timeout: 60_000 });
   await line.click();
   await page.keyboard.type(' paid');

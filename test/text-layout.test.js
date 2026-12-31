@@ -6,6 +6,9 @@ import { glyphsInRegion, layoutPageText, regionCoverage, regionFromTextItem } fr
 import { makeMixedPdf } from './fixtures.js';
 import { textItems } from './pdf-inspect.js';
 import { makeContentPdf, makeFormPdf } from './text-fixtures.js';
+import { Font as StandardFontMetrics } from '@pdf-lib/standard-fonts';
+
+const timesBold = { widthOfTextAtSize: (ch, size) => (StandardFontMetrics.load('Times-Bold').getWidthOfGlyph(ch === ' ' ? 'space' : ch) * size) / 1000 };
 
 /** Lays out page `index` and reads the same page's text items with PDF.js. */
 async function both(bytes, index = 0) {
@@ -147,7 +150,11 @@ describe('inspectTextRegion', () => {
     const pdf = await makeContentPdf({ content, fonts: { F2: 'Times-Bold' } });
     const { doc, items } = await both(pdf);
     const result = inspectTextRegion(doc.getPage(0), regionFromTextItem(items[0]));
-    expect(result).toEqual({ editable: true, font: 'Times-Bold', color: '#0000cc' });
+    expect(result).toMatchObject({ editable: true, font: 'Times-Bold', color: '#0000cc', spaces: 1 });
+    // Times-Bold widths at 16 pt: "Serifheading" and one space (250 units).
+    const width = [...'Serifheading'].reduce((n, ch) => n + timesBold.widthOfTextAtSize(ch, 16), 0);
+    expect(result.glyphWidth).toBeCloseTo(width, 3);
+    expect(result.spaceWidth).toBeCloseTo(4, 3);
   });
 
   it('refuses invisible text, as in scanned pages', async () => {

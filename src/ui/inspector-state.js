@@ -16,9 +16,7 @@ export function createInspectorUpdater({ currentPage, selectedAnnotation }) {
     if (!annotation) {
       hint.textContent = '';
     } else if (annotation.replaces) {
-      hint.textContent = annotation.replaces.image
-        ? 'Replaces text read from an image. The old words are painted out of the picture.'
-        : 'Replaces text that was in the PDF. The original is removed from the file.';
+      hint.textContent = 'Changed text keeps the look of the text around it.';
     } else if (annotation.type === 'text') {
       hint.textContent = 'Double-click the text to edit it. Drag to move.';
     } else {

@@ -280,3 +280,47 @@ export async function makeScanPdf(...jpegs) {
   }
   return doc.save({ useObjectStreams: false });
 }
+
+// ---------- Scans in known styles ----------
+
+const STYLE_FILES = { sans: 'Arimo', serif: 'Tinos', mono: 'Cousine' };
+const styleName = ({ bold, italic }) => (bold && italic ? 'BoldItalic' : bold ? 'Bold' : italic ? 'Italic' : 'Regular');
+for (const base of Object.values(STYLE_FILES)) {
+  for (const style of ['Regular', 'Bold', 'Italic', 'BoldItalic']) {
+    const path = fileURLToPath(new URL(`../public/fonts/${base}-${style}.ttf`, import.meta.url));
+    // @napi-rs/canvas doesn't pick faces by weight: one name per style.
+    if (existsSync(path)) GlobalFonts.registerFromPath(path, `Fixture ${base} ${style}`);
+  }
+}
+
+/**
+ * A scan (PNG) of lines in given styles: { text, x, y (baseline), size,
+ * family, bold, italic } in pixels of a 150 dpi letter page. Hindi in the
+ * line is drawn in Noto Sans Devanagari, bold where the line is.
+ */
+export function makeStyledScan(lines) {
+  const canvas = createCanvas(SCAN.width, SCAN.height);
+  const context = canvas.getContext('2d');
+  context.fillStyle = SCAN.paper;
+  context.fillRect(0, 0, SCAN.width, SCAN.height);
+  context.fillStyle = SCAN.ink;
+  for (const { text, x, y, size, family = 'sans', bold = false, italic = false } of lines) {
+    const latin = `"Fixture ${STYLE_FILES[family]} ${styleName({ bold, italic })}"`;
+    context.font = `${size}px ${latin}, "Fixture Devanagari${bold ? ' Bold' : ''}"`;
+    context.fillText(text, x, y);
+  }
+  // A little softness, as scanning gives.
+  const soft = createCanvas(SCAN.width, SCAN.height);
+  const softContext = soft.getContext('2d');
+  softContext.filter = 'blur(0.6px)';
+  softContext.drawImage(canvas, 0, 0);
+  return soft.toBuffer('image/png');
+}
+
+/** A one-page PDF of a styled scan. */
+export async function makeStyledScanPdf(lines) {
+  const doc = await PDFDocument.create();
+  const image = await doc.embedPng(makeStyledScan(lines));
+  doc.addPage([612, 792]).drawImage(image, { x: 0, y: 0, width: 612, height: 792 });
+  return doc.save({ useObjectStreams: false });
+}

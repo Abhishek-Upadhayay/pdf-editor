@@ -30,6 +30,7 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
   /** Page id and rotation that `viewport` belongs to. */
   let laidOut = null;
   const viewportListeners = new Set();
+  const renderedListeners = new Set();
 
   function fitZoom(page) {
     const available = Math.max(100, scroll.clientWidth - STAGE_MARGIN);
@@ -118,6 +119,7 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
     else stage.prepend(fresh);
     canvas = fresh;
     stage.setAttribute('aria-busy', 'false');
+    for (const listener of renderedListeners) listener(page);
   }
 
   // ---------- Controls ----------
@@ -202,5 +204,12 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
       viewportListeners.add(listener);
       return () => viewportListeners.delete(listener);
     },
+    /** Called with the page each time a newly drawn canvas of it is shown. */
+    onRendered(listener) {
+      renderedListeners.add(listener);
+      return () => renderedListeners.delete(listener);
+    },
+    /** The page's canvas, for reading what it shows. */
+    getCanvas: () => canvas,
   };
 }

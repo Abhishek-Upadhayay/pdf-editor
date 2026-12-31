@@ -17,7 +17,8 @@ import { UserFacingError } from './pdf/validate.js';
 import { createStore } from './store.js';
 import { DEFAULT_FONT, MAX_FONT_SIZE, MIN_FONT_SIZE, describeFont, fontName } from './text.js';
 import { hasDevanagari } from './hinglish/devanagari.js';
-import { normalizeText } from './text/layout.js';
+import { layoutAnnotationText, normalizeText } from './text/layout.js';
+import { matchExistingText } from './text/match.js';
 import { createAnnotationLayer } from './ui/annotations.js';
 import { downloadBytes } from './ui/download.js';
 import { loadFonts, textFonts } from './ui/fonts.js';
@@ -396,7 +397,9 @@ function changeFont(change) {
     bold: change.bold ?? current.bold,
     italic: change.italic ?? current.italic,
   });
-  updateSelected({ font: next });
+  // The width and spacing that matched the original were for the matched family.
+  const familyChanged = change.family !== undefined && change.family !== current.family;
+  updateSelected(familyChanged ? { font: next, scaleX: 1, wordSpacing: 0 } : { font: next });
   store.set((state) => ({ textDefaults: { ...state.textDefaults, font: next } }));
 }
 
@@ -520,7 +523,6 @@ const existingText = createExistingTextLayer({
     // A scanned page: its text is part of an image. Read it right away, so
     // it can be clicked and changed like any other text.
     autoReadPages.add(page.id);
-    showToast('This page is a scan. Reading its text…');
     ocrPanel.read();
   },
 });
@@ -536,6 +538,8 @@ const annotationLayer = createAnnotationLayer({
   notify: (message) => showToast(message),
   findImageUnder,
   typing: hinglish,
+  justify: async (annotation) => (await layoutAnnotationText(annotation, await textFonts())).wordSpacing,
+  matchExisting: async (original) => matchExistingText(original, await textFonts()),
   // Existing text is looked up in the original file, the same content the
   // download starts from.
   inspectExistingText: (page, region) => {

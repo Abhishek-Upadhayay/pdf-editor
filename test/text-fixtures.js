@@ -59,3 +59,47 @@ export async function makeFormPdf() {
   two.drawText('Second page body', { x: 72, y: 400, size: 14, font });
   return doc.save({ useObjectStreams: false });
 }
+
+/**
+ * A PDF whose text is in a font the editor doesn't have: "Calibri", not
+ * embedded, its widths 88% of Helvetica's (viewers draw a sans font at
+ * those widths). Each line: [text, x, y, size].
+ */
+export async function makeNarrowFontPdf(lines) {
+  const { Font } = await import('@pdf-lib/standard-fonts');
+  const helvetica = Font.load('Helvetica');
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([612, 792]);
+  const widths = [];
+  for (let code = 32; code <= 126; code++) {
+    widths.push(Math.round(0.88 * (helvetica.getWidthOfGlyph(WIN_ANSI_NAMES[code - 32]) ?? 556)));
+  }
+  const font = doc.context.obj({
+    Type: 'Font',
+    Subtype: 'TrueType',
+    BaseFont: 'Calibri',
+    FirstChar: 32,
+    LastChar: 126,
+    Widths: widths,
+    Encoding: 'WinAnsiEncoding',
+    FontDescriptor: doc.context.obj({
+      Type: 'FontDescriptor', FontName: 'Calibri', Flags: 32, FontBBox: [-500, -300, 1200, 1000],
+      ItalicAngle: 0, Ascent: 750, Descent: -250, CapHeight: 650, StemV: 80,
+    }),
+  });
+  page.node.setFontDictionary(PDFName.of('F1'), doc.context.register(font));
+  const escape = (text) => text.replace(/[\\()]/g, (c) => `\\${c}`);
+  const content = lines.map(([text, x, y, size]) => `BT /F1 ${size} Tf ${x} ${y} Td (${escape(text)}) Tj ET`).join('\n');
+  page.node.set(PDFName.of('Contents'), doc.context.obj([doc.context.register(doc.context.flateStream(content))]));
+  return doc.save({ useObjectStreams: false });
+}
+
+/** WinAnsi glyph names of the printable ASCII codes, 32 to 126. */
+const WIN_ANSI_NAMES = [
+  'space', 'exclam', 'quotedbl', 'numbersign', 'dollar', 'percent', 'ampersand', 'quotesingle', 'parenleft', 'parenright',
+  'asterisk', 'plus', 'comma', 'hyphen', 'period', 'slash', 'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
+  'eight', 'nine', 'colon', 'semicolon', 'less', 'equal', 'greater', 'question', 'at', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
+  'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'bracketleft', 'backslash',
+  'bracketright', 'asciicircum', 'underscore', 'grave', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o',
+  'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'braceleft', 'bar', 'braceright', 'asciitilde',
+];
