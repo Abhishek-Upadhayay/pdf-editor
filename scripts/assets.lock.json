@@ -2008,6 +2008,24 @@
    "dest": "fonts/licenses/noto-sans-kr.txt",
    "size": 4388,
    "sha256": "HAXGjDT5cIQVqtpR8X4bAJLSzqcJv0qUzTgRT55z19k="
+  },
+  {
+   "group": "hinglish",
+   "id": "wordfreq-hi",
+   "url": "https://cdn.jsdelivr.net/gh/rspeer/wordfreq@42233e6c36ce792031bcccfa17cdd0cec9af5fa7/wordfreq/data/small_hi.msgpack.gz",
+   "dest": "hinglish/small_hi.msgpack.gz",
+   "size": 148115,
+   "sha256": "ksy/cCl9KOl69VoqUXuVw9i1meTMlD+21GEqPUSoaZI=",
+   "cache": true
+  },
+  {
+   "group": "hinglish",
+   "id": "subtitles-hi",
+   "url": "https://cdn.jsdelivr.net/gh/hermitdave/FrequencyWords@525f9b560de45753a5ea01069454e72e9aa541c6/content/2018/hi/hi_full.txt",
+   "dest": "hinglish/hi_full.txt",
+   "size": 437828,
+   "sha256": "fqEji6mDo6rkVsc9FOXwMexZoTFtZlr5sSDQwP7mGow=",
+   "cache": true
   }
  ]
 }

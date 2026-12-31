@@ -3,13 +3,15 @@
 //
 // 1. From node_modules: PDF.js runtime files (CMaps, standard fonts, image
 //    decoders) and the Tesseract.js OCR engine with its English data.
-// 2. Downloaded once, then reused: OCR data for every other language and
-//    Unicode fonts for writing text in any script. Every file is listed in
-//    scripts/assets.lock.json with its size and SHA-256, and checked before
-//    it's used.
-// 3. Manifests the app reads at runtime: which OCR languages are available
-//    (public/tesseract/languages.json) and which characters each font covers
-//    (public/fonts/fonts.json).
+// 2. Downloaded once, then reused: OCR data for every other language,
+//    Unicode fonts for writing text in any script, and Hindi word lists for
+//    Hinglish typing. Every file is listed in scripts/assets.lock.json with
+//    its size and SHA-256, and checked before it's used. Files the app
+//    doesn't serve as they are go to node_modules/.cache, not public/.
+// 3. Files the app reads at runtime: which OCR languages are available
+//    (public/tesseract/languages.json), which characters each font covers
+//    (public/fonts/fonts.json), and the Hindi word list
+//    (public/hinglish/hi-words.tsv).
 //
 // Options (environment variables):
 //   PDF_EDITOR_OCR_LANGUAGES=hin,ben   only these OCR languages; others are removed
@@ -33,10 +35,12 @@ import {
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fontkit from '@pdf-lib/fontkit';
+import { HINDI_WORDS_LICENSE, buildHindiWords, readCounts, readWordfreq } from './hindi-words.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const modules = join(root, 'node_modules');
 const publicDir = join(root, 'public');
+const cacheDir = join(modules, '.cache', 'pdf-editor-assets');
 const onlyFonts = process.argv.includes('--fonts-only');
 
 function requireModule(name) {
@@ -90,6 +94,7 @@ if (!onlyFonts) {
 const lock = JSON.parse(readFileSync(join(root, 'scripts', 'assets.lock.json'), 'utf8'));
 const ocrFilter = process.env.PDF_EDITOR_OCR_LANGUAGES?.split(',').map((s) => s.trim()).filter(Boolean);
 const wanted = lock.entries.filter((entry) => {
+  if (entry.group === 'hinglish') return !onlyFonts;
   if (entry.group === 'ocr') {
     if (onlyFonts) return false;
     // Script detection (osd) is needed for automatic language choice.
@@ -111,8 +116,9 @@ if (ocrFilter && !onlyFonts) {
 }
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('base64');
+const pathOf = (entry) => join(entry.cache ? cacheDir : publicDir, entry.dest);
 const present = (entry) => {
-  const path = join(publicDir, entry.dest);
+  const path = pathOf(entry);
   return existsSync(path) && statSync(path).size === entry.size;
 };
 
@@ -129,7 +135,7 @@ async function download(entry) {
       if (bytes.length !== entry.size || sha256(bytes) !== entry.sha256) {
         throw new Error('the file does not match its checksum in assets.lock.json');
       }
-      const path = join(publicDir, entry.dest);
+      const path = pathOf(entry);
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(`${path}.part`, bytes);
       renameSync(`${path}.part`, path);
@@ -145,10 +151,10 @@ async function download(entry) {
 const missing = wanted.filter((entry) => !present(entry));
 const failed = [];
 if (missing.length && process.env.PDF_EDITOR_OFFLINE) {
-  console.warn(`Offline: ${missing.length} OCR language and font files are missing and won't be downloaded.`);
+  console.warn(`Offline: ${missing.length} language, font and word list files are missing and won't be downloaded.`);
 } else if (missing.length) {
   const totalMb = missing.reduce((n, e) => n + e.size, 0) / 1e6;
-  console.log(`Downloading ${missing.length} OCR language and font files (${totalMb.toFixed(0)} MB). This happens once.`);
+  console.log(`Downloading ${missing.length} language, font and word list files (${totalMb.toFixed(0)} MB). This happens once.`);
   let done = 0;
   let doneBytes = 0;
   const queue = [...missing];
@@ -312,5 +318,23 @@ if (previous?.fingerprint !== fingerprint) {
   writeFileSync(fontsManifestPath, `${JSON.stringify({ fingerprint, latin, fallback })}\n`);
 }
 
+// The Hindi word list for Hinglish typing, from the two frequency lists.
+let hindiWords = 0;
+if (!onlyFonts) {
+  const sources = lock.entries.filter((entry) => entry.group === 'hinglish');
+  const out = join(publicDir, 'hinglish', 'hi-words.tsv');
+  const stamp = `# hi-words v1 ${sha256(sources.map((e) => e.sha256).join('\n'))}`;
+  const current = existsSync(out) ? readFileSync(out, 'utf8') : '';
+  if (sources.every(present) && !current.startsWith(`${stamp}\n`)) {
+    const [wordfreq, subtitles] = sources.map((entry) => readFileSync(pathOf(entry)));
+    const list = buildHindiWords(readWordfreq(wordfreq), readCounts(subtitles.toString('utf8')));
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, `${stamp}\n${list}\n`);
+    writeFileSync(join(publicDir, 'hinglish', 'LICENSE.txt'), HINDI_WORDS_LICENSE);
+  }
+  if (existsSync(out)) hindiWords = readFileSync(out, 'utf8').split('\n').filter((line) => line.includes('\t')).length;
+}
+
 const ocrCount = onlyFonts ? 0 : JSON.parse(readFileSync(join(publicDir, 'tesseract', 'languages.json'), 'utf8')).languages.length;
-console.log(`Assets ready: ${onlyFonts ? '' : `${ocrCount} OCR languages, `}${fontEntries.length} font files.`);
+const words = hindiWords ? `, ${hindiWords.toLocaleString('en-US')} Hindi words` : '';
+console.log(`Assets ready: ${onlyFonts ? '' : `${ocrCount} OCR languages, `}${fontEntries.length} font files${words}.`);
