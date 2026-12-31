@@ -17,7 +17,7 @@ async function editHindiLine(page) {
   await waitForThumbnails(page, 1);
   await waitForPageCanvas(page);
   await startEditingText(page);
-  const line = page.getByRole('button', { name: 'Edit text in image: चालान संख्या 117', exact: true });
+  const line = page.getByRole('button', { name: 'Edit text: चालान संख्या 117', exact: true });
   await expect(line).toBeVisible({ timeout: 90_000 });
   await line.click();
   await expect(box(page)).toBeFocused();

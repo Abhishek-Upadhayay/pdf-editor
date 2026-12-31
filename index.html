@@ -102,7 +102,7 @@
             <ul class="feature-list">
               <li>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
-                <span><strong>Edit existing text</strong> Real text and text in images, read in over 100 languages</span>
+                <span><strong>Edit existing text</strong> Typed and scanned text, in over 100 languages</span>
               </li>
               <li>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -196,23 +196,27 @@
 
         <section class="inspector-section" id="ocr-panel" aria-labelledby="ocr-title" hidden>
           <div class="section-header">
-            <h2 class="section-title" id="ocr-title">Text in images</h2>
+            <h2 class="section-title" id="ocr-title">Page text</h2>
           </div>
-          <p class="section-hint">For scans, photos and screenshots of text. The text is read on this device.</p>
-          <div class="field">
-            <span class="field-label" id="ocr-languages-heading">Languages</span>
-            <button type="button" class="btn btn-select" id="btn-ocr-languages" aria-labelledby="ocr-languages-heading ocr-languages-label" aria-haspopup="dialog">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-              <span id="ocr-languages-label">Detect automatically</span>
-              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-          </div>
-          <button type="button" class="btn btn-primary btn-block" id="btn-find-image-text" title="Read the text in this page's images, so it can be edited" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5"/></svg>
-            <span id="find-image-text-label">Find text in images</span>
-          </button>
           <div class="progress" id="ocr-progress" hidden><div class="progress-bar" id="ocr-progress-bar"></div></div>
           <p class="section-status" id="ocr-status" aria-live="polite"></p>
+          <details class="disclosure" id="ocr-options">
+            <summary>Options</summary>
+            <div class="disclosure-body">
+              <div class="field">
+                <span class="field-label" id="ocr-languages-heading">Document language</span>
+                <button type="button" class="btn btn-select" id="btn-ocr-languages" aria-labelledby="ocr-languages-heading ocr-languages-label" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                  <span id="ocr-languages-label">Automatic</span>
+                  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+              </div>
+              <button type="button" class="btn btn-block" id="btn-find-image-text" title="Prepare this page's text for editing again" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                <span id="find-image-text-label">Prepare page again</span>
+              </button>
+            </div>
+          </details>
         </section>
 
         <section class="inspector-section" id="page-panel" aria-labelledby="page-panel-title">
@@ -228,7 +232,7 @@
           <div class="tips">
             <h3>Tips</h3>
             <ul>
-              <li><kbd>Edit text</kbd> changes any text on the page. Scanned pages are read as soon as you turn it on.</li>
+              <li><kbd>Edit text</kbd> changes any text on the page, scanned pages too.</li>
               <li>Drag thumbnails to reorder pages.</li>
               <li>Select a text box or signature to change it here. Arrow keys move it; <kbd>Del</kbd> removes it.</li>
             </ul>
@@ -240,7 +244,7 @@
     <dialog class="dialog" id="ocr-language-dialog" aria-labelledby="ocr-dialog-title">
       <form method="dialog" class="dialog-form" id="ocr-language-form">
         <header class="dialog-header">
-          <h2 id="ocr-dialog-title">Languages to read</h2>
+          <h2 id="ocr-dialog-title">Document language</h2>
           <button type="submit" value="cancel" class="btn btn-icon" aria-label="Close" formnovalidate>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
@@ -249,15 +253,15 @@
           <label class="choice">
             <input type="radio" name="ocr-mode" value="auto" checked />
             <span>
-              <strong>Detect automatically</strong>
-              <small>Finds the script of each image and reads it with English, which most documents mix in.</small>
+              <strong>Automatic</strong>
+              <small>Works for most documents.</small>
             </span>
           </label>
           <label class="choice">
             <input type="radio" name="ocr-mode" value="manual" />
             <span>
               <strong>Choose languages</strong>
-              <small>Best results. Pick up to three languages the document is written in.</small>
+              <small>For documents in other languages. Pick up to three.</small>
             </span>
           </label>
           <div class="language-picker" id="language-picker">

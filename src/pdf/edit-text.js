@@ -66,7 +66,8 @@ function mostCommon(values) {
  * Checks whether the text in `region` can be edited, and describes it.
  * @param {import('pdf-lib').PDFPage} pdfPage - the original page
  * @param {import('./text-layout.js').TextRegion} region
- * @returns {{ editable: true, font: string, color: string } | { editable: false, reason: string }}
+ * @returns {{ editable: true, font: string, color: string, glyphWidth: number, spaceWidth: number, spaces: number }
+ *   | { editable: false, reason: string }} widths in user space units
  */
 export function inspectTextRegion(pdfPage, region) {
   const { glyphs, problems } = layoutOf(pdfPage);
@@ -91,7 +92,12 @@ export function inspectTextRegion(pdfPage, region) {
 
   const font = mostCommon(found.map((g) => g.font));
   const color = mostCommon(found.map((g) => (g.color ? toHex(g.color) : '#000000')));
-  return { editable: true, font: closestStandardFont(font), color };
+  // How wide the original font draws these characters, without the extra
+  // spacing between them: for drawing the new text as wide.
+  const length = (g) => Math.hypot(g.advance[0], g.advance[1]);
+  const glyphWidth = found.filter((g) => !g.space).reduce((n, g) => n + length(g), 0);
+  const spaceWidth = found.filter((g) => g.space).reduce((n, g) => n + length(g), 0);
+  return { editable: true, font: closestStandardFont(font), color, glyphWidth, spaceWidth, spaces: found.filter((g) => g.space).length };
 }
 
 // ---------- Erasing ----------

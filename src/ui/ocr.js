@@ -12,9 +12,14 @@ import {
 } from '../pdf/image-text.js';
 import { languageForScript, languageName, orderForRecognition } from '../ocr/languages.js';
 import { isVerticalLine, linesOf, ocrScale, readingScore, splitLine, turnFromDetection } from '../ocr/results.js';
-import { DEFAULT_FONT } from '../text.js';
+import { matchStyles } from '../ocr/font-match.js';
+import { DEFAULT_FONT, fontName } from '../text.js';
 import { inkExtents } from '../text/layout.js';
+import { createFontRenderer } from './font-render.js';
 import { textFonts } from './fonts.js';
+
+let fontRenderer = null;
+const renderer = () => (fontRenderer ??= createFontRenderer());
 
 /**
  * Reads text in a page's images with Tesseract.js (OCR), in any of the
@@ -279,7 +284,7 @@ export async function findTextInImages({ source, sourceIndex, rotation, cleaner,
     let best = null;
     for (const [attempt, set] of sets.entries()) {
       listener = (message) => {
-        if (message.status === 'recognizing text') report(readFrom + ((1 - readFrom) * (attempt + message.progress)) / sets.length);
+        if (message.status === 'recognizing text') report(readFrom + ((0.9 - readFrom) * (attempt + message.progress)) / sets.length);
       };
       const worker = await readerFor(set);
       const { data } = await worker.recognize(encoded.image, {}, { blocks: true, text: false });
@@ -292,15 +297,43 @@ export async function findTextInImages({ source, sourceIndex, rotation, cleaner,
     const across = linesOf(best.data).filter((line) => !isVerticalLine(line));
     const s = encoded.scale;
     const ruleAt = (x0, x1, y0, y1) => hasRule(pixels, orientation, [x0 / s, y0 / s, x1 / s, y1 / s]);
-    for (const piece of across.flatMap((line) => splitLine(line, { ruleAt }))) {
-      if (piece.confidence < MIN_CONFIDENCE || !/[\p{L}\p{N}]/u.test(piece.text)) continue;
+    const pieces = across
+      .flatMap((line) => splitLine(line, { ruleAt }))
+      .filter((piece) => piece.confidence >= MIN_CONFIDENCE && /[\p{L}\p{N}]/u.test(piece.text))
+      .map((piece) => ({
+        text: piece.text,
+        bbox: unscale(piece.bbox, s),
+        baseline: unscale(piece.baseline, s),
+        words: piece.words.map((word) => ({ text: word.text, bbox: unscale(word.bbox, s), confidence: word.confidence })),
+      }));
+    // A first fit in the default style gives each line's size, to draw the
+    // candidate styles at; then each line is fitted in its own style.
+    const first = [];
+    for (const piece of pieces) {
       const ink = await inkExtents(piece.text, DEFAULT_FONT, fonts).catch(() => null);
-      const ocrLine = { text: piece.text, bbox: unscale(piece.bbox, encoded.scale), baseline: unscale(piece.baseline, encoded.scale) };
-      const measured = measureInk(pixels, orientation, ocrLine.bbox, ocrLine.baseline);
-      const line = lineFromOcr(ocrLine, draw, orientation, ink, measured);
+      const measured = measureInk(pixels, orientation, piece.bbox, piece.baseline);
+      first.push({ measured, line: lineFromOcr(piece, draw, orientation, ink, measured) });
+    }
+    report(0.95);
+    const styles = await matchStyles({
+      pixels,
+      orientation,
+      lines: pieces.map((piece, i) => ({ ...piece, size: first[i].line.pixelSize })),
+      render: renderer(),
+    }).catch((error) => {
+      console.warn('Text styles could not be matched', error);
+      return pieces.map(() => ({ style: { family: 'sans', bold: false, italic: false }, scaleX: 1, fitWidth: null, wordSpacing: 0 }));
+    });
+    for (const [i, piece] of pieces.entries()) {
+      const { style, scaleX, fitWidth, wordSpacing } = styles[i];
+      const font = fontName(style.family, style);
+      const ink = await inkExtents(piece.text, font, fonts).catch(() => null);
+      const line = lineFromOcr(piece, draw, orientation, ink, first[i].measured);
       const rect = boxToPixels(line.box, pixels.width, pixels.height);
       const { ink: color } = estimateColors(pixels.data, pixels.width, pixels.height, rect);
-      lines.push({ ...line, color: rgbToHex(color), id: `${draw.path.join('/')}#${lines.length}` });
+      // A justified line spans from its first glyph's start to its last ink.
+      const span = fitWidth ? (piece.bbox.x1 + 0.04 * line.pixelSize - line.originX) * line.pixelLength : null;
+      lines.push({ ...line, font, scaleX, fitWidth: span, wordSpacing, color: rgbToHex(color), id: `${draw.path.join('/')}#${lines.length}` });
     }
   }
   listener = null;

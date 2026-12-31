@@ -98,7 +98,7 @@ function cleanWord(word) {
  * @param {(x0: number, x1: number, y0: number, y1: number) => boolean} [options.ruleAt] - whether
  *   the picture has a rule (a line from top to bottom) across the line between x0 and x1.
  *   Tesseract reads rules as "|", but also as "." or "!", or not at all.
- * @returns {Array<{ text: string, confidence: number, bbox: {x0,y0,x1,y1}, baseline: object }>}
+ * @returns {Array<{ text: string, confidence: number, bbox: {x0,y0,x1,y1}, baseline: object, words: Array<{ text: string, bbox: object }> }>}
  */
 export function splitLine(line, { gap = 2, ruleAt = () => false } = {}) {
   const { y0, y1 } = line.bbox;
@@ -124,7 +124,7 @@ export function splitLine(line, { gap = 2, ruleAt = () => false } = {}) {
   if (words.length === 0) {
     const text = line.text?.replace(/\s+/g, ' ').trim() ?? '';
     return text && !RULE.test(text) && !line.words?.length
-      ? [{ text, confidence: line.confidence, bbox: line.bbox, baseline: line.baseline }]
+      ? [{ text, confidence: line.confidence, bbox: line.bbox, baseline: line.baseline, words: [{ text, bbox: line.bbox }] }]
       : [];
   }
 
@@ -149,6 +149,7 @@ export function splitLine(line, { gap = 2, ruleAt = () => false } = {}) {
         y1: Math.max(...piece.map((w) => w.bbox.y1)),
       },
       baseline: line.baseline,
+      words: piece.map((w) => ({ text: w.text, bbox: w.bbox, confidence: w.confidence })),
     };
   });
 }

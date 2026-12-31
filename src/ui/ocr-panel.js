@@ -3,9 +3,10 @@ import { MAX_LANGUAGES, describeLanguages, findTextInImages, hasTextImages, load
 import { showToast } from './toast.js';
 
 /**
- * The "Text in images" panel: which languages to read, the button that reads
- * the current page's images, and its progress. Also remembers what was found
- * on each page.
+ * The "Page text" panel, for pages whose text is part of a picture (scans,
+ * photos): how preparing the page for editing goes, and in Options, the
+ * document's language and preparing the page again. Also remembers what
+ * was found on each page.
  */
 
 const STORAGE_KEY = 'pdf-editor.ocr-languages';
@@ -73,34 +74,29 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
   // ---------- Panel ----------
 
   function updateLanguagesLabel() {
-    languagesLabel.textContent = choice === 'auto' ? 'Detect automatically' : describeLanguages(choice);
+    languagesLabel.textContent = choice === 'auto' ? 'Automatic' : describeLanguages(choice);
   }
 
   function update(state = store.get()) {
     const page = currentPage(state);
     const source = page && getSource(page);
-    panel.hidden = !state.editingText;
     const hasImages = Boolean(source && hasTextImages(source, page.sourceIndex));
+    // Only pages whose text is part of a picture need preparing.
+    panel.hidden = !state.editingText || !hasImages;
     runButton.disabled = running || !hasImages;
-    runButton.title = hasImages
-      ? 'Read the text in this page\'s images, so it can be edited'
-      : 'This page has no images with text';
     if (!running) {
       const result = page && found.get(key(page));
-      if (!hasImages) status.textContent = 'This page has no images. Its text can be edited directly.';
-      else if (result) status.textContent = describeResult(result);
-      else status.textContent = '';
+      status.textContent = result ? describeResult(result) : '';
+      // For tests and troubleshooting, not shown.
+      status.dataset.languages = result ? result.languages.join('+') : '';
       status.classList.remove('is-error');
     }
   }
 
-  function describeResult({ lines, languages, turned }) {
-    if (lines.length === 0) {
-      return 'No readable text was found. If the page has text, choose its language and try again.';
-    }
-    const count = lines.length === 1 ? '1 line' : `${lines.length} lines`;
-    const sideways = turned ? ' The text on this page is sideways: rotate the page to edit it the right way up.' : '';
-    return `Found ${count} in ${describeLanguages(languages)}. Click a highlighted line to change it.${sideways}`;
+  function describeResult({ lines, turned }) {
+    if (lines.length === 0) return 'No text found on this page.';
+    const sideways = turned ? ' This page is sideways: rotate it to edit the text the right way up.' : '';
+    return `Ready to edit. Click any text on the page to change it.${sideways}`;
   }
 
   async function run() {
@@ -111,7 +107,7 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
     update();
     progress.hidden = false;
     progressBar.style.width = '4%';
-    status.textContent = 'Reading text in images…';
+    status.textContent = 'Preparing page for editing…';
     try {
       const result = await findTextInImages({
         source,
@@ -128,16 +124,13 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
       running = false;
       update();
       onFound();
-      showToast(result.lines.length
-        ? `Found ${result.lines.length === 1 ? '1 line' : `${result.lines.length} lines`} of text in images. Click one to change it.`
-        : 'No readable text was found in this page\'s images.');
     } catch (error) {
       console.error(error);
       running = false;
       update();
-      status.textContent = 'Couldn\'t read the text in the images.';
+      status.textContent = 'This page couldn\'t be prepared for editing.';
       status.classList.add('is-error');
-      showToast('Couldn\'t read the text in the images.', { type: 'error' });
+      showToast('This page couldn\'t be prepared for editing.', { type: 'error' });
     } finally {
       running = false;
       progress.hidden = true;

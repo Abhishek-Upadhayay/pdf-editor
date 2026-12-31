@@ -142,7 +142,7 @@ export function createExistingTextLayer({ stage, viewer, onPick, getImageLines =
       .map((line) => ({ line, box: textItemBox(itemForImageLine(line), { ascent: line.ascent, descent: line.descent }, viewport) }))
       .filter(({ box }) => !itemBoxes.some((other) => overlaps(box, other)));
     for (const { line, box } of imageLines) {
-      const button = outline(box, `Edit text in image: ${line.text}`, () => onPickImageLine?.(line));
+      const button = outline(box, `Edit text: ${line.text}`, () => onPickImageLine?.(line));
       button.classList.add('image-text');
       buttons.push(button);
     }

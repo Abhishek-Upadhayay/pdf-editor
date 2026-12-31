@@ -14,7 +14,7 @@ import {
 
 // Reading text with OCR takes a few seconds in a headless browser.
 test.setTimeout(120_000);
-// "Detect automatically" also tries the browser's languages; keep them fixed.
+// The automatic language choice also tries the browser's languages; keep them fixed.
 test.use({ locale: 'en-US' });
 
 async function open(page, file, pageCount = 1) {
@@ -24,7 +24,13 @@ async function open(page, file, pageCount = 1) {
   await waitForPageCanvas(page);
 }
 
-const imageLine = (page, text) => page.getByRole('button', { name: `Edit text in image: ${text}`, exact: true });
+/** The language setting, in the page text panel's Options. */
+async function openLanguages(page) {
+  await page.getByRole('region', { name: 'Page text' }).getByText('Options').click();
+  await page.getByRole('button', { name: /Document language/ }).click();
+}
+
+const imageLine = (page, text) => page.getByRole('button', { name: `Edit text: ${text}`, exact: true });
 
 /** Scanned pages are read as soon as Edit text is on. */
 async function readImages(page) {
@@ -41,12 +47,12 @@ test('reads a scanned Hindi page automatically and edits it in Hindi', async ({ 
   const errors = trackErrors(page);
   await open(page, files.hindiScan);
   await startEditingText(page);
-  await expect(page.locator('#ocr-languages-label')).toHaveText('Detect automatically');
+  await expect(page.locator('#ocr-languages-label')).toHaveText('Automatic');
   await readImages(page);
 
   // Every line is found, in Hindi with its English digits.
   for (const { text } of HINDI_SCAN_LINES) await expect(imageLine(page, text)).toBeVisible();
-  await expect(page.locator('#ocr-status')).toContainText('Hindi and English');
+  await expect(page.locator('#ocr-status')).toHaveAttribute('data-languages', 'eng+hin');
 
   await imageLine(page, 'कुल देय राशि: 1,250 रुपये').click();
   const input = page.locator('.annotation.is-replacement textarea');
@@ -71,8 +77,8 @@ test('reads a scanned Hindi page automatically and edits it in Hindi', async ({ 
 test('reads a page in the languages you choose', async ({ page }) => {
   await open(page, files.hindiScan);
   await startEditingText(page);
-  await page.getByRole('button', { name: /Languages/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Languages to read' });
+  await openLanguages(page);
+  const dialog = page.getByRole('dialog', { name: 'Document language' });
   await expect(dialog).toBeVisible();
 
   // Searching narrows the list; ticking a language switches to "Choose".
@@ -98,8 +104,8 @@ test('reads a page in the languages you choose', async ({ page }) => {
 test('lists every installed language', async ({ page }) => {
   await open(page, files.hindiScan);
   await startEditingText(page);
-  await page.getByRole('button', { name: /Languages/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Languages to read' });
+  await openLanguages(page);
+  const dialog = page.getByRole('dialog', { name: 'Document language' });
   await expect(dialog).toBeVisible();
   await expect.poll(() => dialog.getByRole('checkbox').count()).toBeGreaterThanOrEqual(100);
   for (const name of ['Hindi', 'Bengali', 'Tamil', 'Telugu', 'Urdu', 'Arabic', 'Chinese (Simplified)', 'Japanese', 'Russian', 'Spanish']) {
@@ -114,7 +120,7 @@ test('lists every installed language', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Remove English' }).click();
   await expect(dialog.getByRole('checkbox', { name: /^Tamil/ })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.locator('#ocr-languages-label')).toHaveText('Detect automatically');
+  await expect(page.locator('#ocr-languages-label')).toHaveText('Automatic');
 });
 
 test('types new text in Hindi, Arabic and Chinese', async ({ page }) => {

@@ -25,8 +25,9 @@ images), vanilla JavaScript and Vite. See [PLAN.md](PLAN.md) for the design.
 | Delete | **Delete page** (trash icon). The last page can't be deleted. |
 | Merge | **Add PDF**, or drop files onto an open document. Pages are added at the end. |
 | Edit existing text | Turn on **Edit text**, click any text in the PDF and type, in any language. The original characters are removed from the file, not covered up. **Restore original** undoes an edit. |
-| Edit text in images | Turn on **Edit text** on a scanned page (or any page whose text is a picture): the app reads its text right away (OCR, on this device). Click a line and type. The old words are taken out of the picture and the new ones are written as real, searchable text. Each table cell is a line of its own, and pages scanned sideways (a landscape table on an upright page) are read the right way up. **Find text in images** reads the page again, for example after choosing languages. Scanned pages that already have a text layer are edited through it. |
-| Languages in images | 119 languages, such as Hindi, Marathi, Bengali, Tamil, Telugu, Urdu, Arabic, Chinese, Japanese, Russian and Spanish. Leave **Languages** on **Detect automatically**, or pick up to three. The choice is remembered. |
+| Edit text in images | Turn on **Edit text** on a scanned page (or any page whose text is a picture): the app reads its text right away (OCR, on this device). Click a line and type. The old words are taken out of the picture and the new ones are written as real, searchable text. Each table cell is a line of its own, and pages scanned sideways (a landscape table on an upright page) are read the right way up. **Page text** on the right says when the page is ready. Its **Options** has **Prepare page again**, for example after choosing the document's language. Scanned pages that already have a text layer are edited through it. |
+| Keeps the original look | A changed line looks like the text around it: same size, color, baseline and width. In scans and other images, the app sees whether the print is sans, serif or monospaced, bold or italic, and uses the closest of its fonts, as wide as the print. Lines of a justified paragraph still reach both margins; other lines keep their word gaps. |
+| Languages in images | 119 languages, such as Hindi, Marathi, Bengali, Tamil, Telugu, Urdu, Arabic, Chinese, Japanese, Russian and Spanish. **Document language** (in **Page text**, under **Options**) is **Automatic**, or pick up to three. The choice is remembered. |
 | Add text | **Add text**, then type in any script: Hindi, Arabic, Chinese, and so on. Set font (Sans, Serif, Mono), bold, italic, size and color on the right. Double-click (or Enter) to edit again. |
 | Hindi in English letters | Type Hindi words the way you'd text them, such as *mera naam*, and each becomes Hindi (मेरा नाम) when you press Space, Enter or punctuation. While you type, the likely Hindi spellings show under the text box: **↑ ↓** or a click picks another one, **Esc** keeps the English letters, and **Ctrl+Z** undoes a change. Words in capitals (EWS, NIC) and digits stay as typed. It's on by itself when the text you edit is Hindi, such as a line of a Hindi scan. **Type Hindi in English letters** on the right turns it on or off, and the choice is remembered. |
 | Signature | **Add signature** and pick an image (PNG, JPEG, WebP, …). Drag the corner handle to resize. |
@@ -36,10 +37,11 @@ Text and signatures can be dragged, or moved with the arrow keys (1 pt; Shift: 1
 Delete removes the selected item, Escape deselects it, and **+** / **−** resize a signature.
 
 When you edit existing text, the new text gets the original's position,
-size and color. Latin text is written in the closest standard PDF font
-(Helvetica, Times or Courier, with bold and italic). Other scripts are
-written in a [Noto](https://fonts.google.com/noto) font for that script,
-embedded in the file with only the characters used. Deleting edited text
+size and color, and is drawn as wide as the original font drew it. Latin
+text is written in the closest standard PDF font (Helvetica, Times or
+Courier, with bold and italic). Other scripts are written in a
+[Noto](https://fonts.google.com/noto) font for that script, embedded in
+the file with only the characters used. Deleting edited text
 deletes it from the PDF. While **Edit text** is on, deleted text shows
 struck through, so you can select it and restore it.
 
@@ -97,11 +99,16 @@ otherwise those tests are skipped.
 
 - Unit tests cover the page model, coordinate math, text handling, reading
   content streams, finding and erasing existing text, text layout and
-  fonts, and the export. Exported files are read back with PDF.js to check
+  fonts, matching the look of text, and the export. Exported files are read back with PDF.js to check
   page order, rotation, and where text and images were drawn.
 - Text in 16 languages (Hindi, Bengali, Tamil, Telugu, Gujarati, Punjabi,
   Russian, Greek, Vietnamese, Chinese, Japanese, Korean, Thai, Arabic, Urdu
   and Hebrew) is written to a PDF and read back as the same words.
+- Matching the look of a scan, on drawn and blurred lines: sans, serif and
+  monospaced print, bold, italic and bold Hindi are told apart, print 10%
+  wider or 8% narrower than the font is measured as such, and justified
+  lines are found by their wide gaps or, when spread by only 0.05 em, by
+  ending where the other lines do, on a page tilted 3°.
 - Hinglish typing: 137 typed words from an office letter and everyday
   speech (`test/fixtures/hinglish-words.txt`) give the right Hindi word
   first at least 95% of the time (now 98.5%), and among the first five
@@ -123,9 +130,18 @@ otherwise those tests are skipped.
   - On a table scanned sideways, every cell is its own line. A changed cell
     is written running down the page like the rest, and the cell's borders
     stay in the picture.
-  - A scanned Hindi invoice is read with **Detect automatically** (as Hindi
-    and English, digits included), and the edited line is saved as Hindi
-    text exactly as typed.
+  - A scanned Hindi invoice is read with the language on **Automatic** (as
+    Hindi and English, digits included), and the edited line is saved as
+    Hindi text exactly as typed.
+  - Scans keep their look: changed lines of a serif report are bold,
+    regular and italic where the print is, and start where the old words
+    did. In the justified Hindi letter, the bold subject line (spread by
+    only 0.1 em per gap) and a paragraph line still end at the right
+    margin once changed. Until the page is drawn again, the old line is covered with
+    the paper's color, so the old and the new text never show on top of
+    each other.
+  - Text in a font the editor lacks (a narrow "Calibri") keeps its width
+    on screen and in the PDF.
   - Hindi, Arabic and Chinese typed into the editor are searchable text in
     the downloaded file.
   - Hinglish typing in a line of a Hindi scan: words become Hindi on Space
@@ -145,7 +161,7 @@ different browsers). A browser downloads only what it uses, the first time
 it needs it, and keeps it:
 
 - the OCR engine, about 5 MB, and 4.3 MB of script-detection data for
-  **Detect automatically**
+  the **Automatic** document language
 - the data for each language it reads, 0.3 to 5.7 MB (Hindi: 1.4 MB,
   English: 3 MB)
 - the font for each script on screen, up to 1.2 MB, or 6 to 11 MB for
@@ -203,8 +219,8 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   is sideways or upside down is turned upright, if the middle of the page
   reads better that way (`src/ocr/results.js`). Table rows come back as one
   line; they're split into cells at rules seen in the picture and at wide
-  gaps. With **Detect automatically**, Tesseract first finds the scripts in
-  the image, at two sizes. The app then reads the image with up to three likely sets of
+  gaps. With the document language on **Automatic**, Tesseract first
+  finds the scripts in the image, at two sizes. The app then reads the image with up to three likely sets of
   languages and with English alone, and keeps the reading with the most
   confidently read text. Each set is a detected script's language (or one
   of yours, from your last choice or your browser's languages) together
@@ -222,6 +238,21 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   borders, stay. Then it saves a new copy of the image and draws that copy
   instead of the original, which then leaves the file
   (`src/pdf/image-text.js`).
+- **Keeping the look.** For text in images, the app draws the words OCR
+  read in each of its styles and compares each drawing with the picture
+  of the word: its shape, and how heavy its strokes are, after blurring
+  the drawing as much as the scan is blurred (`src/ocr/font-match.js`).
+  The family (sans, serif, mono) is decided once per page from Latin
+  words OCR is sure of; bold and italic per line. The ratio of the
+  picture's word widths to the drawn ones narrows or widens the new text
+  to match. A line is justified if its gaps are wider than the font's by
+  0.12 em or more, or if it ends where at least three other lines end
+  (compared square to the text, as scans are often tilted). A changed
+  justified line has its spaces widened to span the old width; other
+  lines keep the width of their gaps. For a PDF's own text, the widths
+  come from the file (`src/text/match.js`). Until the page is drawn again
+  without the old line, the new text box is filled with the paper's color
+  around it.
 - **Hinglish typing.** `src/hinglish/` turns a word typed in Latin letters
   into the Hindi words it most likely stands for, by P(word) × P(typed |
   word). P(word) comes from a list of 31,000 Hindi words with their
@@ -261,8 +292,9 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   - Serif and Mono apply to Latin, Greek, Cyrillic and Hebrew only. Other
     scripts are always in Noto Sans (Tibetan in Noto Serif).
 - Edited existing text is redrawn in one of the app's fonts, not the PDF's
-  own embedded font, so it can look slightly different from the text around
-  it.
+  own embedded font. It's as wide as the original, but the letters can be
+  shaped a little differently: text in Calibri, say, is drawn in a
+  narrowed Arimo.
 - Edited text doesn't reflow. A longer replacement can run into the text
   after it on the same line; you can move it or make it smaller.
 - Some text can't be edited, and the app says why when you click it:
@@ -273,13 +305,19 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
     may not be found, and some words come out wrong; you can correct them
     when you edit the line. Vertical writing (top to bottom, as in some
     Chinese and Japanese) isn't read.
-  - **Detect automatically** reads each image up to four times, so it's
-    slower than choosing the languages: a full page takes 10 to 20 seconds
-    in a fast browser. On short or unusual text it can pick the wrong
-    language; choosing the languages fixes that.
-  - The new text is in Noto or the standard fonts, not the scan's own font,
-    and with normal spacing, so a changed line of a justified paragraph no
-    longer reaches the right margin.
+  - With the language on **Automatic**, each image is read up to four
+    times, so it's slower than choosing the languages: a full page takes
+    10 to 20 seconds in a fast browser. On short or unusual text it can
+    pick the wrong language; choosing the languages fixes that.
+  - The new text is in the closest of the app's fonts (sans, serif or
+    mono; bold or italic), not the scan's own typeface. Only Latin text is
+    matched as italic, and Chinese, Japanese and Korean have no bold. On a
+    very blurry scan, the weight can be misjudged: change it with **B** on
+    the right. A justified line is kept justified only while it's one
+    line.
+  - Scanned pages that come with their own text layer (searchable scans)
+    are edited through it, and changed lines there are in the regular sans
+    font: the print's style isn't matched on them yet.
   - At most three languages are read at a time.
   - On plain paper, taking out the old words leaves no trace. On a photo
     or a pattern, a patch can show.

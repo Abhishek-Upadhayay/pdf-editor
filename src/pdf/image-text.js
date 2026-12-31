@@ -691,5 +691,10 @@ export function lineFromOcr(line, draw, orientation, ink = null, measured = null
     box: boxFromPixelPoints(draw, corners, padding),
     core: boxFromPixelPoints(draw, corners, 0),
     path: draw.path,
+    // For matching the text's look: its size in turned pixels, where its
+    // first glyph starts, and how long a turned pixel is on the page.
+    pixelSize: sizePx,
+    originX,
+    pixelLength: length / Math.max(1e-6, bbox.x1 - originX),
   };
 }

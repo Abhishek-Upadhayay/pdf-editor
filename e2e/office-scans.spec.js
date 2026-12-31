@@ -18,10 +18,10 @@ async function openScan(page, jpeg) {
   await waitForPageCanvas(page);
 }
 
-const imageLine = (page, text) => page.getByRole('button', { name: `Edit text in image: ${text}`, exact: true });
+const imageLine = (page, text) => page.getByRole('button', { name: `Edit text: ${text}`, exact: true });
 const foundLines = (page) =>
   page.locator('.existing-text.image-text').evaluateAll((buttons) =>
-    buttons.map((b) => b.getAttribute('aria-label').replace('Edit text in image: ', '')));
+    buttons.map((b) => b.getAttribute('aria-label').replace('Edit text: ', '')));
 // OCR reads dashes as hyphens.
 const asRead = (text) => text.replace(/[–—]/g, '-');
 
@@ -39,7 +39,7 @@ test('reads a scanned letter as soon as Edit text is on, and changes a line insi
   const errors = trackErrors(page);
   await openScan(page, letter.jpeg);
   await startEditingText(page);
-  await expect(page.locator('#ocr-status')).toContainText('in Hindi', { timeout: 150_000 });
+  await expect(page.locator('#ocr-status')).toContainText('Ready to edit', { timeout: 150_000 });
 
   // Nearly every line is read exactly, justified ones included.
   const found = await foundLines(page);

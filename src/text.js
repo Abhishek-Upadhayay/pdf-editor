@@ -67,6 +67,34 @@ export function metricsFor(textMetrics, name) {
   return textMetrics[describeFont(name).name] ?? DEFAULT_TEXT_METRICS;
 }
 
+/*
+ * Besides font and size, a text box can carry how its lines are drawn to
+ * look like the text it replaces: `scaleX` stretches or narrows the glyphs
+ * along the line (another font's widths), and `fitWidth` (points) is the
+ * width a line of justified text spans, so a changed line still reaches
+ * both margins.
+ */
+
+/** Lines are only stretched to fill a width they nearly fill already. */
+export const MIN_FILL = 0.7;
+/** And only squeezed by this much (em per space) to fit it. */
+export const MAX_SQUEEZE = 0.05;
+
+/**
+ * The extra space (em, negative to squeeze) after each space that makes
+ * one line span `fitWidth`, or 0. Spaces after the last word don't count,
+ * as they don't move any text.
+ * @param {number} width - the line's natural width, em
+ * @param {number} spaces - spaces before its last visible character
+ */
+export function justifiedSpacing(width, spaces, { fontSize, scaleX = 1, fitWidth }) {
+  if (!fitWidth || spaces === 0 || width <= 0) return 0;
+  const target = fitWidth / (fontSize * scaleX);
+  const spacing = (target - width) / spaces;
+  if (width < MIN_FILL * target || spacing < -MAX_SQUEEZE) return 0;
+  return spacing;
+}
+
 export const MIN_FONT_SIZE = 6;
 export const MAX_FONT_SIZE = 144;
 

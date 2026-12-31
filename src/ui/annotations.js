@@ -13,7 +13,10 @@ export function layoutAnnotation(annotation, page, viewport) {
   const [left, top] = viewport.convertToViewportPoint(annotation.x, annotation.y);
   const scale = viewportScale(viewport);
   const layout = { left, top, rotation: screenRotation(annotation.rotation, page.rotation) };
-  if (annotation.type === 'text') layout.fontSize = annotation.fontSize * scale;
+  if (annotation.type === 'text') {
+    layout.fontSize = annotation.fontSize * scale;
+    layout.scaleX = annotation.scaleX ?? 1;
+  }
   if (annotation.type === 'image') {
     layout.width = annotation.width * scale;
     layout.height = annotation.height * scale;
@@ -30,13 +33,26 @@ export function applyFont(el, annotation) {
 }
 
 /** Fields that make up how a text annotation looks and where it is. */
-const TEXT_FIELDS = ['text', 'font', 'fontSize', 'color', 'x', 'y'];
+const TEXT_FIELDS = ['text', 'font', 'fontSize', 'color', 'x', 'y', 'scaleX', 'fitWidth', 'wordSpacing'];
 
-/** Positions an element in an overlay. It rotates around its top-left corner. */
+/**
+ * Word spacing (em) that justified text boxes last had, by annotation and
+ * text, for drawing them where layout can't wait (thumbnails).
+ */
+const wordSpacings = new Map();
+const spacingKey = (annotation) => `${annotation.id}\u0000${annotation.text}\u0000${annotation.font}\u0000${annotation.fontSize}\u0000${annotation.scaleX ?? 1}`;
+
+/**
+ * Positions an element in an overlay. It rotates around its top-left
+ * corner; text can also be stretched or narrowed along its lines.
+ */
 export function applyLayout(el, layout) {
   el.style.left = `${layout.left}px`;
   el.style.top = `${layout.top}px`;
-  el.style.transform = layout.rotation ? `rotate(${layout.rotation}deg)` : '';
+  const transforms = [];
+  if (layout.rotation) transforms.push(`rotate(${layout.rotation}deg)`);
+  if (layout.scaleX && layout.scaleX !== 1) transforms.push(`scaleX(${layout.scaleX})`);
+  el.style.transform = transforms.join(' ');
   if (layout.fontSize !== undefined) el.style.fontSize = `${layout.fontSize}px`;
   if (layout.width !== undefined) {
     el.style.width = `${layout.width}px`;
@@ -56,6 +72,8 @@ export function renderStaticAnnotations(container, page, viewport, images) {
         el.textContent = annotation.text;
         el.style.color = annotation.color;
         applyFont(el, annotation);
+        const spacing = annotation.fitWidth ? wordSpacings.get(spacingKey(annotation)) : annotation.wordSpacing;
+        if (spacing) el.style.wordSpacing = `${spacing}em`;
       } else {
         el = document.createElement('img');
         el.className = 'static-annotation static-image';
@@ -102,9 +120,14 @@ function autosize(input) {
  *   - the image under invisible text (a scanned page's text layer)
  * @param {{ attach: (input: HTMLTextAreaElement) => void, detach: () => void }} [options.typing]
  *   - helps with typing while a text box is edited (Hinglish typing, hinglish-input.js)
+ * @param {(annotation: object) => Promise<number>} [options.justify] - the word spacing (em)
+ *   that makes a justified text box span its width (text/layout.js layoutAnnotationText)
+ * @param {(original: object) => Promise<{ scaleX: number, fitWidth: number | null, wordSpacing: number }>} [options.matchExisting]
+ *   - how wide to draw the replacement for existing text (text/match.js)
  */
 export function createAnnotationLayer({
   store, stage, scroll, viewer, editPages, getTextDefaults, inspectExistingText, getTextMetrics, notify, findImageUnder, typing,
+  justify, matchExisting,
 }) {
   const layer = document.createElement('div');
   layer.className = 'annotation-layer';
@@ -123,6 +146,12 @@ export function createAnnotationLayer({
    * text comes back as it was.
    */
   let pendingExisting = null;
+  /**
+   * Paper colour behind new replacement boxes, by annotation id. Until the
+   * page is drawn again without the old text, the box covers it with this,
+   * so the old and the new text never show on top of each other.
+   */
+  const masks = new Map();
 
   const selectedId = () => store.get().selectedAnnotationId;
   function select(id) {
@@ -190,9 +219,13 @@ export function createAnnotationLayer({
       if (entry.input.value !== annotation.text && document.activeElement !== entry.input) {
         entry.input.value = annotation.text;
       }
+      updateSpacing(entry, annotation);
       autosize(entry.input);
       const replacement = Boolean(annotation.replaces);
       entry.el.classList.toggle('is-replacement', replacement);
+      const paper = masks.get(annotation.id);
+      entry.el.style.backgroundColor = paper ?? '';
+      entry.el.classList.toggle('is-masking', Boolean(paper));
       entry.el.classList.toggle('is-erased', replacement && annotation.text === '');
       const label = replacement
         ? annotation.text ? `Edited text: ${annotation.text}` : `Deleted text: ${annotation.replaces.text}`
@@ -205,6 +238,31 @@ export function createAnnotationLayer({
       // ends up on screen.
       entry.el.classList.toggle('is-sideways', box.rotation === 90 || box.rotation === 270);
     }
+  }
+
+  /** The text's own word spacing, or for justified text, what its current text needs. */
+  function updateSpacing(entry, annotation) {
+    const key = spacingKey(annotation);
+    const apply = (spacing) => {
+      entry.input.style.wordSpacing = spacing ? `${spacing}em` : '';
+      autosize(entry.input);
+    };
+    if (!annotation.fitWidth || !justify) {
+      entry.spacingKey = null;
+      apply(annotation.fitWidth ? 0 : annotation.wordSpacing ?? 0);
+      return;
+    }
+    if (wordSpacings.has(key)) {
+      apply(wordSpacings.get(key));
+      return;
+    }
+    entry.spacingKey = key;
+    justify(annotation).then((spacing) => {
+      wordSpacings.set(key, spacing);
+      if (wordSpacings.size > 500) wordSpacings.delete(wordSpacings.keys().next().value);
+      // Only if the text hasn't changed since.
+      if (entry.spacingKey === key) apply(spacing);
+    }).catch(() => {});
   }
 
   function sync() {
@@ -230,6 +288,7 @@ export function createAnnotationLayer({
       if (drag?.id === id) drag = null;
       entry.el.remove();
       entries.delete(id);
+      masks.delete(id);
     }
   }
 
@@ -320,7 +379,7 @@ export function createAnnotationLayer({
    * Opens a replacement text box over existing text: the same words at the
    * same baseline and size. `replaces` says what disappears from the page.
    */
-  function createReplacement(page, { text, region, font, color, replaces }) {
+  function createReplacement(page, { text, region, font, color, replaces, scaleX = 1, fitWidth = null, wordSpacing = 0 }) {
     const fontSize = region.size;
     const rotation = ((Math.atan2(region.direction[1], region.direction[0]) * 180) / Math.PI + 360) % 360;
     const { baseline } = metricsFor(getTextMetrics(), font);
@@ -337,10 +396,20 @@ export function createAnnotationLayer({
       color,
       font,
       replaces,
+      ...(scaleX !== 1 ? { scaleX } : {}),
+      ...(fitWidth ? { fitWidth } : {}),
+      ...(wordSpacing ? { wordSpacing } : {}),
     };
     const dirtyBefore = store.get().dirty;
     editPages((pages) => addAnnotation(pages, page.id, annotation), { selectedAnnotationId: annotation.id });
     pendingExisting = { id: annotation.id, snapshot: annotation, dirtyBefore };
+    // The canvas still shows the old text, until it is drawn again.
+    const entry = entries.get(annotation.id);
+    const paper = entry ? paperAround(entry.el) : null;
+    if (paper) {
+      masks.set(annotation.id, paper);
+      sync();
+    }
     startEditing(annotation.id);
   }
 
@@ -354,7 +423,31 @@ export function createAnnotationLayer({
     const region = regionFromTextItem(item);
     const result = inspectExistingText(page, region);
     if (result.editable) {
-      createReplacement(page, { text: item.str, region, font: result.font, color: result.color, replaces: { region, text: item.str } });
+      // Drawn as wide as the original font draws it, and as the line was.
+      const look = matchExisting
+        ? await matchExisting({
+          text: item.str,
+          font: result.font,
+          size: region.size,
+          glyphWidth: result.glyphWidth,
+          spaceWidth: result.spaceWidth,
+          spaces: result.spaces,
+          length: region.length,
+        })
+          .catch(() => ({}))
+        : {};
+      const still = currentPage(store.get());
+      if (still?.id !== page.id || !isReady(still)) return;
+      createReplacement(still, {
+        text: item.str,
+        region,
+        font: result.font,
+        color: result.color,
+        scaleX: look.scaleX ?? 1,
+        fitWidth: look.fitWidth ?? null,
+        wordSpacing: look.wordSpacing ?? 0,
+        replaces: { region, text: item.str },
+      });
       return;
     }
     if (result.invisible && findImageUnder) {
@@ -383,8 +476,11 @@ export function createAnnotationLayer({
     createReplacement(page, {
       text: line.text,
       region: line.region,
-      font: DEFAULT_FONT,
+      font: line.font ?? DEFAULT_FONT,
       color: line.color,
+      scaleX: line.scaleX ?? 1,
+      fitWidth: line.fitWidth ?? null,
+      wordSpacing: line.wordSpacing ?? 0,
       replaces: { text: line.text, image: { path: line.path, box: line.box, core: line.core } },
     });
   }
@@ -392,7 +488,8 @@ export function createAnnotationLayer({
   // ---------- Moving ----------
 
   function clampToPage(entry, position) {
-    const size = { width: entry.el.offsetWidth, height: entry.el.offsetHeight };
+    const scaleX = annotationById(entry.el.dataset.id)?.scaleX ?? 1;
+    const size = { width: entry.el.offsetWidth * scaleX, height: entry.el.offsetHeight };
     return clampBoxPosition(position, size, entry.rotation, pageBounds());
   }
 
@@ -624,6 +721,55 @@ export function createAnnotationLayer({
     layout = { viewport, pageId: page.id, rotation: page.rotation };
     sync();
   });
+  // A canvas drawn without the old text: the boxes over it needn't hide it.
+  viewer.onRendered((page) => {
+    for (const annotation of page.annotations) masks.delete(annotation.id);
+    sync();
+  });
+
+  /**
+   * The colour of the paper around an element, as the canvas shows it now:
+   * the median of a thin ring of pixels just outside the element's box.
+   */
+  function paperAround(el) {
+    const canvas = viewer.getCanvas();
+    if (!canvas) return null;
+    const area = canvas.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    if (!area.width || !area.height || !box.width || !box.height) return null;
+    const sx = canvas.width / area.width;
+    const sy = canvas.height / area.height;
+    const gap = 3; // CSS pixels between the box and the ring
+    const x0 = Math.max(0, Math.floor((box.left - area.left - gap) * sx));
+    const y0 = Math.max(0, Math.floor((box.top - area.top - gap) * sy));
+    const x1 = Math.min(canvas.width, Math.ceil((box.right - area.left + gap) * sx));
+    const y1 = Math.min(canvas.height, Math.ceil((box.bottom - area.top + gap) * sy));
+    const w = x1 - x0;
+    const h = y1 - y0;
+    if (w < 3 || h < 3) return null;
+    let data;
+    try {
+      ({ data } = canvas.getContext('2d').getImageData(x0, y0, w, h));
+    } catch {
+      return null; // a canvas that can't be read
+    }
+    // Two pixels deep: the first and last two rows, and the first and last
+    // two pixels of the rows between.
+    const channels = [[], [], []];
+    const take = (x, y) => {
+      const i = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) channels[c].push(data[i + c]);
+    };
+    for (let y = 0; y < h; y++) {
+      if (y < 2 || y >= h - 2) {
+        for (let x = 0; x < w; x++) take(x, y);
+      } else {
+        for (const x of [0, 1, w - 2, w - 1]) take(x, y);
+      }
+    }
+    const median = (values) => values.sort((a, b) => a - b)[values.length >> 1];
+    return `rgb(${channels.map(median).join(' ')})`;
+  }
 
   /** Center of the visible part of the page, in stage coordinates. */
   function visibleCenter() {

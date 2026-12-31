@@ -897,6 +897,24 @@ kbd {
   font-size: 10.5px;
 }
 
+.disclosure summary {
+  width: fit-content;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.disclosure summary:hover {
+  color: var(--text);
+}
+
+.disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
 .notice {
   margin: 0;
   padding: 8px 10px;
@@ -1361,18 +1379,6 @@ kbd {
 .existing-text:focus-visible {
   border: 1.5px solid var(--accent);
   background: rgb(47 91 234 / 12%);
-}
-
-/* Lines read from images (OCR) are outlined in amber. */
-.existing-text.image-text {
-  border-color: rgb(194 122 0 / 60%);
-  background: rgb(255 170 0 / 10%);
-}
-
-.existing-text.image-text:hover,
-.existing-text.image-text:focus-visible {
-  border-color: var(--amber);
-  background: rgb(255 170 0 / 20%);
 }
 
 .page-stage.is-editing-text .annotation-text {

@@ -22,7 +22,7 @@ async function open(page, file, pageCount = 1) {
   await waitForPageCanvas(page);
 }
 
-const imageLine = (page, text) => page.getByRole('button', { name: `Edit text in image: ${text}`, exact: true });
+const imageLine = (page, text) => page.getByRole('button', { name: `Edit text: ${text}`, exact: true });
 
 /** Scanned pages are read as soon as Edit text is on. */
 async function waitForImageText(page) {
@@ -45,10 +45,12 @@ test('reads text in a scanned page and changes it in the picture', async ({ page
   const errors = trackErrors(page);
   await open(page, files.scan);
   await startEditingText(page);
-  // No button to press: a scanned page is read right away.
-  await expect(page.locator('.toast', { hasText: 'This page is a scan. Reading its text' })).toBeVisible();
-
+  // No button to press: a scanned page is prepared right away, and the
+  // wording is about editing, not how the page is read.
+  await expect(page.locator('#ocr-status')).toHaveText('Preparing page for editing…');
   await waitForImageText(page);
+  await expect(page.locator('#ocr-status')).toHaveText('Ready to edit. Click any text on the page to change it.');
+  await expect(page.getByRole('region', { name: 'Page text' })).not.toContainText(/OCR|image|detect|scan|Hindi|English|found \d/i);
   for (const { text } of SCAN_LINES) await expect(imageLine(page, text)).toBeVisible();
 
   await imageLine(page, 'Total due: 1,250.00').click();
@@ -108,11 +110,19 @@ test('restoring an edit puts the original picture back', async ({ page }) => {
   expect(darkest(scan, lineRect(SCAN_LINES[0], 'INVOICE 2024-117'))).toBeLessThan(80);
 });
 
-test('Find text in images is only offered while editing text, on pages with images', async ({ page }) => {
+test('the page text panel shows only on scanned pages, while editing text', async ({ page }) => {
   await open(page, files.letter, 4);
-  const find = page.getByRole('button', { name: 'Find text in images' });
-  await expect(find).toBeHidden();
+  const panel = page.getByRole('region', { name: 'Page text' });
   await startEditingText(page);
-  await expect(find).toBeVisible();
-  await expect(find).toBeDisabled(); // the sample letter has no images
+  await expect(panel).toBeHidden(); // the sample letter's text is real text
+
+  await open(page, files.scan);
+  await expect(panel).toBeHidden();
+  await startEditingText(page);
+  await expect(panel).toBeVisible();
+  await waitForImageText(page);
+  // Preparing again, from Options.
+  await panel.getByText('Options').click();
+  await panel.getByRole('button', { name: 'Prepare page again' }).click();
+  await expect(page.locator('#ocr-status')).toHaveText('Ready to edit. Click any text on the page to change it.', { timeout: 60_000 });
 });

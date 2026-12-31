@@ -10,7 +10,7 @@ import {
 } from 'pdf-lib';
 import { cosSin, offsetAlongAxes, textLineOrigin } from '../geometry.js';
 import { parseHexColor } from '../text.js';
-import { layoutText } from '../text/layout.js';
+import { layoutAnnotationText } from '../text/layout.js';
 import { EmbeddedFont } from './font-embedder.js';
 
 /**
@@ -25,6 +25,8 @@ import { EmbeddedFont } from './font-embedder.js';
 
 const op = (name, ...args) => PDFOperator.of(name, args);
 const num = (n) => PDFNumber.of(Math.round(n * 1000) / 1000);
+/** Matrix coefficients need more digits: an error grows along the line. */
+const coefficient = (n) => PDFNumber.of(Math.round(n * 1e6) / 1e6);
 
 /** Font flags for the PDF font descriptor (PDF 32000-1, 9.8.2). */
 function descriptorFlags(face) {
@@ -74,8 +76,10 @@ export function createTextWriter(out, fonts) {
    * @returns {Promise<number>} clusters no font has, drawn as "?"
    */
   async function draw(pdfPage, annotation, metrics) {
-    const layout = await layoutText(annotation.text, annotation.font, fonts);
+    const layout = await layoutAnnotationText(annotation, fonts);
     const size = annotation.fontSize;
+    // Glyphs stretched or narrowed along the line, as on screen.
+    const scaleX = annotation.scaleX ?? 1;
     const boxWidth = Math.max(0, ...layout.lines.map((line) => line.width));
     const [cos, sin] = cosSin(annotation.rotation);
     const { r, g, b } = parseHexColor(annotation.color);
@@ -83,9 +87,9 @@ export function createTextWriter(out, fonts) {
     const ops = [];
     for (const [index, line] of layout.lines.entries()) {
       if (line.blank) continue; // blank lines only take up space
-      const offset = layout.direction === 'rtl' ? (boxWidth - line.width) * size : 0;
+      const offset = layout.direction === 'rtl' ? (boxWidth - line.width) * size * scaleX : 0;
       const start = offsetAlongAxes(textLineOrigin(annotation, index, metrics), annotation.rotation, offset, 0);
-      ops.push(op('Tm', num(cos), num(sin), num(-sin), num(cos), num(start.x), num(start.y)));
+      ops.push(op('Tm', coefficient(cos * scaleX), coefficient(sin * scaleX), coefficient(-sin), coefficient(cos), num(start.x), num(start.y)));
       let rise = 0;
       for (const run of line.runs) {
         if (run.glyphs.length === 0) continue;
