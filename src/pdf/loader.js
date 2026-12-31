@@ -1,6 +1,6 @@
 import { PDFDocument } from 'pdf-lib';
 import { PDFJS_DOCUMENT_OPTIONS, pdfjsLib } from './pdfjs.js';
-import { UserFacingError, assertNotEncrypted, describeLoadError, looksLikePdf } from './validate.js';
+import { UserFacingError, assertNotEncrypted, assertNotTooLarge, describeLoadError, looksLikePdf } from './validate.js';
 
 /**
  * Reads a PDF file and loads it twice: with PDF.js for rendering and with
@@ -15,6 +15,7 @@ import { UserFacingError, assertNotEncrypted, describeLoadError, looksLikePdf } 
  * }>}
  */
 export async function loadPdfFile(file, id) {
+  assertNotTooLarge(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!looksLikePdf(bytes)) {
     throw new UserFacingError(`“${file.name}” isn't a PDF file.`);

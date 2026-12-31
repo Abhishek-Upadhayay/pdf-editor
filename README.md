@@ -31,7 +31,8 @@ images), vanilla JavaScript and Vite. See [PLAN.md](PLAN.md) for the design.
 | Add text | **Add text**, then type in any script: Hindi, Arabic, Chinese, and so on. Set font (Sans, Serif, Mono), bold, italic, size and color on the right. Double-click (or Enter) to edit again. |
 | Hindi in English letters | Type Hindi words the way you'd text them, such as *mera naam*, and each becomes Hindi (मेरा नाम) when you press Space, Enter or punctuation. While you type, the likely Hindi spellings show under the text box: **↑ ↓** or a click picks another one, **Esc** keeps the English letters, and **Ctrl+Z** undoes a change. Words in capitals (EWS, NIC) and digits stay as typed. It's on by itself when the text you edit is Hindi, such as a line of a Hindi scan. **Type Hindi in English letters** on the right turns it on or off, and the choice is remembered. |
 | Signature | **Add signature** and pick an image (PNG, JPEG, WebP, …). Drag the corner handle to resize. |
-| Download | **Download** saves `<name>-edited.pdf`. |
+| Download | **Download** saves `<name>-edited.pdf`, without any scripts the original had (see [Security](#security)). |
+| Light and dark | The moon (or sun) at the top switches between the light and dark themes. It follows your system until you choose, and the choice is remembered. Pages always stay white, as printed. |
 
 Text and signatures can be dragged, or moved with the arrow keys (1 pt; Shift: 10 pt).
 Delete removes the selected item, Escape deselects it, and **+** / **−** resize a signature.
@@ -57,6 +58,10 @@ scanner's light sweeps down it, and when it's ready its text lights up
 from top to bottom. Download shows a check once the file is saved.
 Messages slide in and out, and stay while you point at them. With the
 system's *reduce motion* setting on, nothing moves.
+
+Each tool has its own color, and messages are colored by kind: blue for
+information, green when something is done, amber for a warning, red for
+an error.
 
 ## Getting started
 
@@ -161,6 +166,15 @@ otherwise those tests are skipped.
     Editable text lights up when **Edit text** is turned on, not on zoom.
     A message you point at stays. With reduced motion, every animation
     ends at once.
+  - Security, on the production build:
+    - the page and its workers come with the security headers
+    - Trusted Types refuse HTML strings and scripts from other origins
+    - PDF.js keeps its own worker
+    - a PDF full of scripts opens without running any and is saved
+      without them
+    - a 100-megapixel image in a 25 KB file is refused before it's decoded
+  - Themes: the system's theme shows until you choose, the choice is
+    remembered, and pages stay white in the dark theme.
   - OCR makes no requests to other origins and causes no CSP violations.
   - A full session makes no requests to other origins and causes no CSP
     violations.
@@ -181,11 +195,32 @@ it needs it, and keeps it:
 
 To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
 
-- Also send the Content Security Policy from `vite.config.js` as an HTTP
-  header. The `<meta>` tag doesn't cover the PDF.js and OCR workers. The
-  policy allows WebAssembly (`'wasm-unsafe-eval'`), which both need.
+- Send the security headers. The build writes them to `dist/_headers`
+  (Netlify and Cloudflare Pages read that file), and `npm run preview`
+  sends them. [SECURITY.md](SECURITY.md) lists them, with an nginx
+  example. The Content Security Policy is also in the page, but only the
+  header covers the PDF.js and OCR workers and stops other sites from
+  framing the app.
 - Serve `.mjs` files as `text/javascript`. Some older servers don't.
 - For a sub-path, build with `npx vite build --base=/your/path/`.
+
+## Security
+
+- **Your files stay on your device.** Nothing is uploaded, and the Content
+  Security Policy blocks connections to any other site.
+- **Files can't run code.** The editor never runs a PDF's JavaScript or
+  follows its links. Text from files is only ever shown as text. The
+  production build also requires Trusted Types, so the browser refuses any
+  HTML string and any script from another origin.
+- **Saved files are clean.** Downloads carry none of the original's
+  scripts, open actions, or links that start programs, send data or open
+  other files. Links to pages and to web and mail addresses stay.
+- **Hostile files can't exhaust the tab.** PDFs over 300 MB, and signature
+  images over 50 megapixels, are refused before they're read.
+- **The app can't be framed by other sites** (clickjacking), once it's
+  served with its headers.
+
+[SECURITY.md](SECURITY.md) has the details and how to report a problem.
 
 ## How it works
 
@@ -290,6 +325,16 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   and the scanner's light only while its page is prepared. With
   `prefers-reduced-motion`, animations end at once and loops are left
   out; spinners keep turning.
+- **Themes.** Colors are custom properties in `src/styles.css`; the dark
+  theme sets other values for them (`:root[data-theme='dark']`). The page
+  stage and the text boxes don't use them, so pages look the same in both.
+  A plain script, `public/theme.js`, picks the theme before anything is
+  drawn (the saved choice, or the system's), so the wrong one never
+  flashes; `src/ui/theme.js` does the switch.
+- **Security.** See [SECURITY.md](SECURITY.md): the Content Security
+  Policy and headers (`vite.config.js`), Trusted Types
+  (`src/trusted-types.js`), removing active content from saved files
+  (`removeActiveContent` in `src/pdf/hygiene.js`), and size limits.
 - **Deleted pages are really gone.** pdf-lib's `copyPages` follows links and
   annotation back-references, so it can copy pages you deleted into the
   output without showing them. The export redirects those references to the
@@ -353,6 +398,10 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   spelled by sound.
 - Text doesn't wrap. A long line can run past the page edge, where the PDF
   cuts it off.
+- PDFs over 300 MB can't be opened, and signature images over 50
+  megapixels can't be used.
+- Downloads keep no scripts: form calculations and other JavaScript in the
+  original are removed (forms are already flattened).
 - Some PDFs share one resource dictionary across all pages. For those,
   images or fonts used only by deleted pages can remain in the file,
   unused. Deleted pages' content and annotations are always removed.

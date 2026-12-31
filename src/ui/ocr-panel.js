@@ -31,6 +31,19 @@ function saveChoice(choice) {
   }
 }
 
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** An "×" icon, built as elements: the app inserts no HTML strings. */
+function closeIcon() {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', 'M18 6 6 18M6 6l12 12');
+  svg.append(path);
+  return svg;
+}
+
 const fold = (text) => text.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
 const megabytes = (bytes) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(bytes >= 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
 
@@ -182,8 +195,7 @@ export function createOcrPanel({ store, cleaner, currentPage, getSource, onFound
         chip.className = 'chip';
         chip.dataset.code = code;
         chip.setAttribute('aria-label', `Remove ${languageName(code)}`);
-        chip.append(languageName(code));
-        chip.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>');
+        chip.append(languageName(code), closeIcon());
         return chip;
       }),
     );

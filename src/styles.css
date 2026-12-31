@@ -24,6 +24,27 @@
   --warning-soft: #fff6e5;
   --warning-text: #8a5300;
   --amber: #c27a00;
+  --hover: #eceff3;
+  --border-hover: #bcc3ce;
+  /* Dots of the welcome screen's grid. */
+  --dot: rgb(16 24 40 / 9%);
+
+  /* Brand: blue into violet, on main buttons, the logo, progress and the
+     current page. */
+  --gradient-brand: linear-gradient(135deg, #3b6cf6 0%, #6a4ff0 55%, #9d4ef2 100%);
+  --gradient-brand-x: linear-gradient(90deg, #3b6cf6, #7a4ff0, #9d4ef2);
+  --brand-glow: rgb(106 79 240 / 30%);
+
+  /* A color for each kind of tool and message. */
+  --blue: #2f5bea;
+  --teal: #0d9488;
+  --violet: #7c3aed;
+  --amber-tool: #d97706;
+  --sky: #0284c7;
+  --green: #16a34a;
+  --success: #1f8a4c;
+  --toast-bg: #1b2232;
+  --toast-border: transparent;
 
   --radius-sm: 6px;
   --radius: 8px;
@@ -54,6 +75,53 @@
   line-height: 1.45;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Dark theme (src/ui/theme.js): the interface only. Pages stay white
+   paper, and text keeps the colors it has in the PDF. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e131d;
+  --canvas: #0a0e16;
+  --surface: #151b27;
+  --surface-muted: #1b2231;
+  --border: #252e40;
+  --border-strong: #344056;
+  --border-hover: #46536c;
+  --hover: rgb(255 255 255 / 7%);
+  --text: #e6e9f1;
+  --text-muted: #a2abbd;
+  --text-faint: #788398;
+  --accent: #6d8dff;
+  --accent-hover: #86a0ff;
+  --accent-soft: rgb(109 141 255 / 15%);
+  --accent-ring: rgb(109 141 255 / 45%);
+  --danger: #f06a6a;
+  --danger-soft: rgb(240 106 106 / 14%);
+  --warning-soft: rgb(245 166 35 / 15%);
+  --warning-text: #f2b54f;
+  --amber: #f2a93b;
+  --dot: rgb(255 255 255 / 6%);
+  --brand-glow: rgb(122 99 255 / 40%);
+  --blue: #7d9bff;
+  --teal: #2dd4bf;
+  --violet: #a78bfa;
+  --amber-tool: #fbbf24;
+  --sky: #38bdf8;
+  --green: #4ade80;
+  --success: #34d399;
+  --toast-bg: #222a3b;
+  --toast-border: #313b52;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow: 0 1px 3px rgb(0 0 0 / 45%), 0 4px 14px rgb(0 0 0 / 30%);
+  --shadow-lg: 0 14px 44px rgb(0 0 0 / 55%);
+}
+
+/* Switching themes eases colors over instead of snapping. */
+:root.is-switching-theme *,
+:root.is-switching-theme *::before,
+:root.is-switching-theme *::after {
+  transition: background-color 260ms var(--ease-out), border-color 260ms var(--ease-out), color 260ms var(--ease-out) !important;
 }
 
 * {
@@ -117,6 +185,14 @@ svg {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Words in the brand gradient. */
+.text-gradient {
+  background: var(--gradient-brand-x);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
 }
 
 /* ---------- Motion ---------- */
@@ -239,7 +315,7 @@ kbd {
 
 .btn:hover:not(:disabled) {
   background: var(--surface-muted);
-  border-color: #bcc3ce;
+  border-color: var(--border-hover);
 }
 
 /* Pressed: the button gives a little under the pointer. */
@@ -257,19 +333,21 @@ kbd {
 }
 
 .btn-primary {
-  border-color: var(--accent);
-  background: var(--accent) linear-gradient(180deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 0%));
+  border-color: transparent;
+  background: var(--gradient-brand);
   color: #fff;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 12%), 0 2px 8px var(--brand-glow);
 }
 
 .btn-primary:hover:not(:disabled) {
-  border-color: var(--accent-hover);
-  background: var(--accent-hover) linear-gradient(180deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 0%));
-  box-shadow: 0 4px 14px rgb(47 91 234 / 30%);
+  border-color: transparent;
+  background: var(--gradient-brand);
+  box-shadow: 0 6px 18px var(--brand-glow);
+  filter: brightness(1.07) saturate(1.05);
 }
 
 .btn-primary:focus-visible {
-  box-shadow: var(--focus), 0 4px 14px rgb(47 91 234 / 30%);
+  box-shadow: var(--focus), 0 6px 18px var(--brand-glow);
 }
 
 /* A button's icon that changes with what it is doing: busy (aria-busy),
@@ -420,11 +498,29 @@ kbd {
 }
 
 .tool:hover:not(:disabled) {
-  background: #eceff3;
+  background: var(--hover);
 }
 
 .tool:hover:not(:disabled) svg {
-  color: var(--text);
+  color: var(--tool, var(--text));
+}
+
+/* Each tool in the toolbar has a color of its own, on its icon. */
+#btn-add-pdf { --tool: var(--green); }
+#btn-rotate-left,
+#btn-rotate-right { --tool: var(--amber-tool); }
+#btn-move-up,
+#btn-move-down { --tool: var(--sky); }
+#btn-edit-text { --tool: var(--blue); }
+#btn-add-text { --tool: var(--teal); }
+#btn-add-signature { --tool: var(--violet); }
+
+.toolbar .tool svg {
+  color: var(--tool, var(--text-muted));
+}
+
+.toolbar .tool:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tool, var(--text)) 10%, transparent);
 }
 
 .tool:focus-visible {
@@ -437,13 +533,17 @@ kbd {
 }
 
 .tool[aria-pressed='true'] {
-  border-color: rgb(47 91 234 / 30%);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: color-mix(in srgb, var(--tool, var(--accent)) 35%, transparent);
+  background: color-mix(in srgb, var(--tool, var(--accent)) 12%, transparent);
+  color: var(--tool, var(--accent));
+}
+
+.toolbar .tool[aria-pressed='true']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tool, var(--accent)) 16%, transparent);
 }
 
 .tool[aria-pressed='true'] svg {
-  color: var(--accent);
+  color: var(--tool, var(--accent));
   /* Switched on: the icon gives a little bounce. */
   animation: icon-pop 420ms var(--ease-spring);
 }
@@ -463,6 +563,7 @@ kbd {
 /* ---------- App bar ---------- */
 
 .appbar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -470,6 +571,47 @@ kbd {
   padding: 0 16px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+}
+
+.appbar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--gradient-brand-x);
+}
+
+/* The theme switch: a moon in the light theme, a sun in the dark one. */
+.theme-toggle {
+  position: relative;
+}
+
+.theme-toggle svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition: opacity var(--motion) var(--ease-out), transform var(--motion-slow) var(--ease-spring);
+}
+
+.theme-sun,
+:root[data-theme='dark'] .theme-moon {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+
+:root[data-theme='dark'] .theme-sun {
+  opacity: 1;
+  transform: none;
+}
+
+.theme-moon {
+  color: var(--violet);
+}
+
+.theme-sun {
+  color: var(--amber-tool);
 }
 
 .brand {
@@ -554,7 +696,7 @@ kbd {
 .privacy-note svg {
   width: 16px;
   height: 16px;
-  color: #1f8a4c;
+  color: var(--success);
 }
 
 /* ---------- Toolbar ---------- */
@@ -646,8 +788,8 @@ kbd {
   min-width: 22px;
   padding: 0 7px;
   border-radius: 999px;
-  background: var(--surface-muted);
-  color: var(--text-muted);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
@@ -659,7 +801,10 @@ kbd {
   grid-template-rows: minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
-  background: var(--canvas);
+  background:
+    radial-gradient(900px 520px at 0% 0%, color-mix(in srgb, #3b6cf6 9%, transparent), transparent 70%),
+    radial-gradient(900px 520px at 100% 100%, color-mix(in srgb, #9d4ef2 9%, transparent), transparent 70%),
+    var(--canvas);
 }
 
 .viewer-scroll {
@@ -681,8 +826,8 @@ kbd {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 45%, rgb(238 240 244 / 0%) 0%, var(--bg) 72%),
-    radial-gradient(circle at 1px 1px, rgb(16 24 40 / 9%) 1px, rgb(16 24 40 / 0%) 0) 0 0 / 22px 22px,
+    radial-gradient(ellipse at 50% 45%, transparent 0%, var(--bg) 72%),
+    radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 0) 0 0 / 22px 22px,
     var(--bg);
 }
 
@@ -700,14 +845,14 @@ kbd {
 .workspace.is-empty .viewer::before {
   top: -6%;
   left: 12%;
-  background: radial-gradient(circle, rgb(47 91 234 / 16%), rgb(47 91 234 / 0%) 64%);
+  background: radial-gradient(circle, rgb(59 108 246 / 22%), rgb(59 108 246 / 0%) 64%);
   animation: drift-a 18s var(--ease-in-out) infinite alternate;
 }
 
 .workspace.is-empty .viewer::after {
   right: 10%;
   bottom: -10%;
-  background: radial-gradient(circle, rgb(124 92 246 / 13%), rgb(124 92 246 / 0%) 64%);
+  background: radial-gradient(circle, rgb(192 74 242 / 18%), rgb(192 74 242 / 0%) 64%);
   animation: drift-b 23s var(--ease-in-out) infinite alternate;
 }
 
@@ -766,8 +911,11 @@ kbd {
 }
 
 .thumb-item.is-current {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: transparent;
+  background:
+    linear-gradient(var(--accent-soft), var(--accent-soft)) padding-box,
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    var(--gradient-brand) border-box;
 }
 
 .thumb-item:focus-visible {
@@ -929,9 +1077,10 @@ kbd {
   right: 0;
   top: 0;
   height: 16%;
-  border-bottom: 2px solid rgb(47 91 234 / 60%);
-  background: linear-gradient(180deg, rgb(47 91 234 / 0%), rgb(47 91 234 / 7%) 60%, rgb(47 91 234 / 18%));
-  box-shadow: 0 6px 18px rgb(47 91 234 / 22%);
+  border-bottom: 2px solid transparent;
+  border-image: var(--gradient-brand-x) 1;
+  background: linear-gradient(180deg, rgb(91 79 240 / 0%), rgb(91 79 240 / 7%) 60%, rgb(110 79 240 / 18%));
+  box-shadow: 0 6px 18px rgb(106 79 240 / 24%);
   animation: scan-sweep 2.6s var(--ease-in-out) infinite;
 }
 
@@ -1065,7 +1214,7 @@ kbd {
   height: 16px;
   margin-top: 1px;
   border-radius: 50%;
-  background: #1f8a4c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 8.3l2.2 2.2 4.6-4.8' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+  background: var(--success) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 8.3l2.2 2.2 4.6-4.8' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
   animation: pop-in var(--motion-slow) var(--ease-spring) both;
 }
 
@@ -1109,7 +1258,7 @@ kbd {
 .field select:hover,
 .field input[type='number']:hover,
 .input:hover {
-  border-color: #bcc3ce;
+  border-color: var(--border-hover);
 }
 
 .field select:focus-visible,
@@ -1175,7 +1324,7 @@ kbd {
 }
 
 .segment[aria-pressed='true'] {
-  background: var(--accent);
+  background: var(--gradient-brand);
   color: #fff;
 }
 
@@ -1218,7 +1367,7 @@ kbd {
 }
 
 .switch[aria-pressed='true'] .switch-track {
-  background: var(--accent);
+  background: var(--gradient-brand);
 }
 
 .switch[aria-pressed='true'] .switch-thumb {
@@ -1385,8 +1534,9 @@ kbd {
 
 .tips {
   padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--violet) 14%, transparent);
   border-radius: var(--radius);
-  background: var(--surface-muted);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--blue) 7%, var(--surface)), color-mix(in srgb, var(--violet) 7%, var(--surface)));
 }
 
 .tips h3 {
@@ -1420,7 +1570,7 @@ kbd {
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent), #6a86f4);
+  background: var(--gradient-brand-x);
   transition: width 360ms var(--ease-out);
 }
 
@@ -1591,7 +1741,7 @@ kbd {
 }
 
 .chip:hover {
-  background: #dfe6fd;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .language-list {
@@ -1874,6 +2024,8 @@ kbd {
 /* ---------- Empty state ---------- */
 
 .empty-state {
+  position: relative;
+  overflow: hidden;
   align-self: center;
   width: min(560px, 100%);
   padding: 40px 40px 32px;
@@ -1908,6 +2060,17 @@ kbd {
 .feature-list li:nth-child(3) { animation-delay: 480ms; }
 .feature-list li:nth-child(4) { animation-delay: 530ms; }
 
+/* A brand line along the card's top edge. */
+.empty-state::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--gradient-brand-x);
+}
+
 .empty-icon {
   position: relative;
   display: grid;
@@ -1915,10 +2078,10 @@ kbd {
   width: 64px;
   height: 64px;
   margin: 0 auto 16px;
-  border-radius: 16px;
-  background: linear-gradient(160deg, #f3f6ff, var(--accent-soft));
-  box-shadow: inset 0 0 0 1px rgb(47 91 234 / 12%);
-  color: var(--accent);
+  border-radius: 18px;
+  background: var(--gradient-brand);
+  box-shadow: 0 8px 22px var(--brand-glow);
+  color: #fff;
 }
 
 /* A slow ring going out from the icon, and its arrow nudging up: drop
@@ -1933,11 +2096,11 @@ kbd {
 
 @keyframes halo {
   0% {
-    box-shadow: 0 0 0 0 rgb(47 91 234 / 30%);
+    box-shadow: 0 0 0 0 rgb(106 79 240 / 35%);
   }
   70%,
   100% {
-    box-shadow: 0 0 0 16px rgb(47 91 234 / 0%);
+    box-shadow: 0 0 0 16px rgb(106 79 240 / 0%);
   }
 }
 
@@ -2031,18 +2194,24 @@ kbd {
   font-size: 13px;
 }
 
+/* Each feature in its own color. */
+.feature-list li:nth-child(1) { --tone: var(--blue); }
+.feature-list li:nth-child(2) { --tone: var(--amber-tool); }
+.feature-list li:nth-child(3) { --tone: var(--violet); }
+.feature-list li:nth-child(4) { --tone: var(--green); }
+
 .feature-list svg {
   width: 32px;
   height: 32px;
   padding: 7px;
   border-radius: 9px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--tone, var(--accent)) 13%, transparent);
+  color: var(--tone, var(--accent));
   transition: transform var(--motion) var(--ease-spring), background-color var(--motion-fast);
 }
 
 .feature-list li:hover svg {
-  background: #e2e9fd;
+  background: color-mix(in srgb, var(--tone, var(--accent)) 22%, transparent);
   transform: translateY(-2px) rotate(-5deg);
 }
 
@@ -2131,7 +2300,8 @@ kbd {
   overflow: hidden;
   padding: 11px 10px 11px 14px;
   border-radius: var(--radius);
-  background: #1b2232;
+  border: 1px solid var(--toast-border);
+  background: var(--toast-bg);
   color: #fff;
   font-size: 13.5px;
   line-height: 1.4;
@@ -2148,7 +2318,8 @@ kbd {
   right: 0;
   bottom: 0;
   height: 2px;
-  background: rgb(255 255 255 / 40%);
+  background: var(--tone, rgb(255 255 255 / 40%));
+  opacity: 0.7;
   transform-origin: left;
   animation: toast-timer var(--toast-timeout, 4s) linear forwards;
 }
@@ -2175,8 +2346,31 @@ kbd {
   }
 }
 
-.toast-error {
-  background: var(--danger);
+/* Each kind of message has its color: on its icon, along its left edge
+   and on its timer line. */
+.toast-info { --tone: #6d8dff; }
+.toast-success { --tone: #34d399; }
+.toast-warning { --tone: #fbbf24; }
+.toast-error { --tone: #f87171; }
+
+.toast {
+  box-shadow: inset 3px 0 0 var(--tone, #6d8dff), var(--shadow-lg);
+}
+
+.toast-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--tone, #6d8dff);
+  color: #10141f;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: pop-in var(--motion-slow) var(--ease-spring) 80ms both;
 }
 
 .toast-spinner {

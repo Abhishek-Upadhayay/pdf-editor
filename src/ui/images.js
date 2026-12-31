@@ -1,6 +1,9 @@
 import { UserFacingError } from '../pdf/validate.js';
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+// A small file can hold a huge picture (a "decompression bomb"): decoded,
+// 50 megapixels take 200 MB.
+const MAX_PIXELS = 50_000_000;
 // Plenty for a signature, and keeps the downloaded PDF small.
 const MAX_DIMENSION = 2000;
 
@@ -23,9 +26,18 @@ export async function loadImageFile(file, id) {
   let img;
   try {
     img = new Image();
-    img.src = sourceUrl;
+    // Loading reads the size; the pixels are decoded only after it's checked.
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = sourceUrl;
+    });
+    if (img.naturalWidth * img.naturalHeight > MAX_PIXELS) {
+      throw new UserFacingError(`“${file.name}” is too large a picture for a signature (over 50 megapixels).`);
+    }
     await img.decode();
   } catch (error) {
+    if (error instanceof UserFacingError) throw error;
     throw new UserFacingError(`“${file.name}” isn't an image this browser can read.`, { cause: error });
   } finally {
     URL.revokeObjectURL(sourceUrl);

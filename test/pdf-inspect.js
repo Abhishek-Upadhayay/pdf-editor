@@ -2,7 +2,7 @@
 // inside every object with pdf-lib.
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFStream } from 'pdf-lib';
 import { OPS, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const standardFontDataUrl = fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url));
@@ -232,4 +232,45 @@ export async function linkTargets(bytes) {
     }
     return targets;
   });
+}
+
+/** Every dictionary in a file, direct ones inside others included. */
+export function allDictionaries(doc) {
+  const found = [];
+  const seen = new Set();
+  const stack = doc.context.enumerateIndirectObjects().map(([, obj]) => obj);
+  while (stack.length) {
+    let obj = stack.pop();
+    if (obj instanceof PDFRef || seen.has(obj)) continue;
+    seen.add(obj);
+    if (obj instanceof PDFStream) obj = obj.dict;
+    if (obj instanceof PDFDict) {
+      found.push(obj);
+      for (const [, value] of obj.entries()) stack.push(value);
+    } else if (obj instanceof PDFArray) {
+      for (let i = 0; i < obj.size(); i++) stack.push(obj.get(i));
+    }
+  }
+  return found;
+}
+
+/**
+ * The actions a PDF holds anywhere (their /S types, sorted), the addresses
+ * of its URI actions, and whether it has trigger dictionaries (/AA), an
+ * /OpenAction or named scripts.
+ */
+export async function activeContent(bytes) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const dicts = allDictionaries(doc);
+  const S = PDFName.of('S');
+  const actions = dicts.filter((dict) => dict.get(S) instanceof PDFName);
+  return {
+    doc,
+    dicts,
+    actionTypes: actions.map((a) => a.get(S).decodeText()).sort(),
+    uris: actions.filter((a) => a.get(S) === PDFName.of('URI')).map((a) => a.lookup(PDFName.of('URI')).decodeText()).sort(),
+    triggers: dicts.some((dict) => dict.has(PDFName.of('AA'))),
+    openAction: dicts.some((dict) => dict.has(PDFName.of('OpenAction'))),
+    namedScripts: dicts.some((dict) => dict.has(PDFName.of('JavaScript'))),
+  };
 }
