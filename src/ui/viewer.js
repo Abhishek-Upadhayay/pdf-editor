@@ -54,6 +54,7 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
         if (myToken !== token) return;
         console.error('Page rendering failed', error);
         stage.setAttribute('aria-busy', 'false');
+        stage.classList.remove('is-blank');
       }
     });
   }
@@ -67,6 +68,7 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
     if (!page) {
       canvas?.remove();
       canvas = null;
+      stage.classList.remove('is-blank');
       viewport = null;
       laidOut = null;
       stage.setAttribute('aria-busy', 'false');
@@ -84,6 +86,7 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
     if (laidOut?.pageId !== page.id || laidOut?.rotation !== page.rotation) {
       canvas?.remove();
       canvas = null;
+      stage.classList.add('is-blank');
     }
     laidOut = { pageId: page.id, rotation: page.rotation };
     viewport = next;
@@ -115,8 +118,14 @@ export function createViewer({ store, scroll, stage, controls, getPdfPage }) {
     if (myToken !== token) return;
     renderTask = null;
 
-    if (canvas) canvas.replaceWith(fresh);
-    else stage.prepend(fresh);
+    if (canvas) {
+      canvas.replaceWith(fresh);
+    } else {
+      // A page that wasn't showing: it fades in.
+      fresh.classList.add('is-entering');
+      stage.prepend(fresh);
+      stage.classList.remove('is-blank');
+    }
     canvas = fresh;
     stage.setAttribute('aria-busy', 'false');
     for (const listener of renderedListeners) listener(page);

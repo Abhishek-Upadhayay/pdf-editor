@@ -38,6 +38,15 @@
   --sidebar-width: 208px;
   --inspector-width: 288px;
 
+  /* Motion: quick and quiet. Things arrive fast and settle softly; only
+     small things (badges, icons) overshoot. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --motion-fast: 140ms;
+  --motion: 220ms;
+  --motion-slow: 420ms;
+
   color-scheme: light;
   /* The app's own fonts last, for scripts and symbols the system lacks. */
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'PDFE Sans', var(--pdfe-fallbacks, sans-serif), sans-serif;
@@ -110,6 +119,79 @@ svg {
   white-space: nowrap;
 }
 
+/* ---------- Motion ---------- */
+
+/* Shared entrances. Each starts from a state and ends at the element's own
+   style, so they can't leave anything behind. Animations only change
+   opacity and transforms of interface parts, never of the page's content
+   or of text boxes, whose positions the export relies on. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A highlight passing over something that is loading. */
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* A small spinner, in the color of the text around it. */
+.spinner {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
 kbd {
   display: inline-block;
   padding: 0 5px;
@@ -141,7 +223,13 @@ kbd {
   font-weight: 550;
   white-space: nowrap;
   box-shadow: var(--shadow-sm);
-  transition: background-color 120ms, border-color 120ms, box-shadow 120ms;
+  transition:
+    background-color var(--motion-fast),
+    border-color var(--motion-fast),
+    box-shadow var(--motion-fast),
+    color var(--motion-fast),
+    opacity var(--motion-fast),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 .btn svg {
@@ -152,6 +240,11 @@ kbd {
 .btn:hover:not(:disabled) {
   background: var(--surface-muted);
   border-color: #bcc3ce;
+}
+
+/* Pressed: the button gives a little under the pointer. */
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
 }
 
 .btn:focus-visible {
@@ -165,13 +258,78 @@ kbd {
 
 .btn-primary {
   border-color: var(--accent);
-  background: var(--accent);
+  background: var(--accent) linear-gradient(180deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 0%));
   color: #fff;
 }
 
 .btn-primary:hover:not(:disabled) {
   border-color: var(--accent-hover);
-  background: var(--accent-hover);
+  background: var(--accent-hover) linear-gradient(180deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 0%));
+  box-shadow: 0 4px 14px rgb(47 91 234 / 30%);
+}
+
+.btn-primary:focus-visible {
+  box-shadow: var(--focus), 0 4px 14px rgb(47 91 234 / 30%);
+}
+
+/* A button's icon that changes with what it is doing: busy (aria-busy),
+   then done for a moment (is-done). */
+.icon-swap {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+
+.icon-swap > * {
+  grid-area: 1 / 1;
+  transition: opacity var(--motion) var(--ease-out), transform var(--motion) var(--ease-spring);
+}
+
+.icon-swap .spinner {
+  width: 15px;
+  height: 15px;
+  animation: none;
+}
+
+.btn[aria-busy='true'] .icon-swap .spinner {
+  animation: spin 0.7s linear infinite;
+}
+
+.icon-swap .spinner,
+.icon-swap .icon-done,
+.btn[aria-busy='true'] .icon-swap .icon-idle,
+.is-done .icon-swap .icon-idle {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+.btn[aria-busy='true'] .icon-swap .spinner,
+.is-done .icon-swap .icon-done {
+  opacity: 1;
+  transform: none;
+}
+
+/* The check draws itself. */
+.icon-done path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+}
+
+.is-done .icon-done path {
+  animation: draw-check 380ms var(--ease-out) 80ms forwards;
+}
+
+@keyframes draw-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Busy buttons stay readable; they just don't take clicks. */
+.btn[aria-busy='true']:disabled {
+  opacity: 1;
+  cursor: progress;
 }
 
 .btn-large {
@@ -237,13 +395,22 @@ kbd {
   color: var(--text);
   font-weight: 500;
   white-space: nowrap;
-  transition: background-color 120ms, color 120ms;
+  transition:
+    background-color var(--motion-fast),
+    border-color var(--motion-fast),
+    color var(--motion-fast),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 .tool svg {
   width: 19px;
   height: 19px;
   color: var(--text-muted);
+  transition: color var(--motion-fast), transform var(--motion) var(--ease-spring);
+}
+
+.tool:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .tool.icon-only {
@@ -277,6 +444,14 @@ kbd {
 
 .tool[aria-pressed='true'] svg {
   color: var(--accent);
+  /* Switched on: the icon gives a little bounce. */
+  animation: icon-pop 420ms var(--ease-spring);
+}
+
+@keyframes icon-pop {
+  40% {
+    transform: scale(1.2) rotate(-6deg);
+  }
 }
 
 .tool.danger:hover:not(:disabled),
@@ -323,6 +498,7 @@ kbd {
   min-width: 0;
   padding-left: 16px;
   border-left: 1px solid var(--border);
+  animation: fade-in var(--motion-slow) var(--ease-out) both;
 }
 
 .document-name {
@@ -339,6 +515,9 @@ kbd {
 }
 
 .document-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   align-self: center;
   padding: 1px 8px;
   border-radius: 999px;
@@ -347,6 +526,15 @@ kbd {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+  animation: pop-in var(--motion-slow) var(--ease-spring) both;
+}
+
+.document-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
 }
 
 .appbar-spacer {
@@ -430,11 +618,13 @@ kbd {
 
 .sidebar {
   border-right: 1px solid var(--border);
+  animation: slide-in-left var(--motion-slow) var(--ease-out) both;
 }
 
 .inspector {
   overflow-y: auto;
   border-left: 1px solid var(--border);
+  animation: slide-in-right var(--motion-slow) var(--ease-out) both;
 }
 
 .panel-header {
@@ -485,8 +675,57 @@ kbd {
   scrollbar-gutter: stable;
 }
 
+/* Before a file is open: a faint dot grid with two soft lights drifting
+   behind the welcome card. */
 .workspace.is-empty .viewer {
-  background: var(--bg);
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgb(238 240 244 / 0%) 0%, var(--bg) 72%),
+    radial-gradient(circle at 1px 1px, rgb(16 24 40 / 9%) 1px, rgb(16 24 40 / 0%) 0) 0 0 / 22px 22px,
+    var(--bg);
+}
+
+.workspace.is-empty .viewer::before,
+.workspace.is-empty .viewer::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.workspace.is-empty .viewer::before {
+  top: -6%;
+  left: 12%;
+  background: radial-gradient(circle, rgb(47 91 234 / 16%), rgb(47 91 234 / 0%) 64%);
+  animation: drift-a 18s var(--ease-in-out) infinite alternate;
+}
+
+.workspace.is-empty .viewer::after {
+  right: 10%;
+  bottom: -10%;
+  background: radial-gradient(circle, rgb(124 92 246 / 13%), rgb(124 92 246 / 0%) 64%);
+  animation: drift-b 23s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes drift-a {
+  to {
+    transform: translate(90px, 50px) scale(1.12);
+  }
+}
+
+@keyframes drift-b {
+  to {
+    transform: translate(-80px, -60px) scale(0.9);
+  }
+}
+
+.workspace.is-empty .viewer-scroll {
+  position: relative;
+  z-index: 1;
 }
 
 /* ---------- Thumbnails ---------- */
@@ -513,7 +752,13 @@ kbd {
   border-radius: var(--radius);
   cursor: pointer;
   user-select: none;
-  transition: background-color 120ms;
+  transition: background-color var(--motion-fast), border-color var(--motion) var(--ease-out);
+}
+
+/* New pages arrive one after another (--stagger is set per page). */
+.thumb-item.is-new {
+  animation: rise-in var(--motion-slow) var(--ease-out) both;
+  animation-delay: calc(var(--stagger, 0) * 45ms);
 }
 
 .thumb-item:hover {
@@ -543,7 +788,16 @@ kbd {
   height: 3px;
   border-radius: 2px;
   background: var(--accent);
+  box-shadow: 0 0 0 3px rgb(47 91 234 / 18%);
   pointer-events: none;
+  animation: grow-x var(--motion) var(--ease-out) both;
+}
+
+@keyframes grow-x {
+  from {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
 }
 
 .thumb-item.drop-before::before {
@@ -562,12 +816,37 @@ kbd {
   border-radius: 2px;
   background: #f0f1f4;
   box-shadow: 0 0 0 1px var(--border), var(--shadow-sm);
+  transition: transform var(--motion) var(--ease-out), box-shadow var(--motion) var(--ease-out);
+}
+
+.thumb-item:hover .thumb-frame {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 6px 16px rgb(16 24 40 / 12%);
+}
+
+.thumb-item.is-current .thumb-frame {
+  box-shadow: 0 0 0 1px rgb(47 91 234 / 35%), 0 4px 14px rgb(47 91 234 / 16%);
+}
+
+/* Until the page is drawn: light passing over a blank page. */
+.thumb-frame.is-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, rgb(255 255 255 / 0%) 20%, rgb(255 255 255 / 75%) 50%, rgb(255 255 255 / 0%) 80%);
+  animation: shimmer 1.3s var(--ease-in-out) infinite;
 }
 
 .thumb-image {
   display: block;
   width: 100%;
   height: 100%;
+  opacity: 0;
+  transition: opacity var(--motion-slow) var(--ease-out);
+}
+
+.thumb-image.is-loaded {
+  opacity: 1;
 }
 
 .thumb-image:not([src]) {
@@ -578,6 +857,7 @@ kbd {
   color: var(--text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  transition: color var(--motion-fast);
 }
 
 .thumb-item.is-current .thumb-label {
@@ -601,6 +881,75 @@ kbd {
   height: 100%;
 }
 
+/* Another page (or the same one turned): it fades in. Redrawing the same
+   page, after an edit or a zoom, swaps the canvas at once. */
+.page-canvas.is-entering {
+  animation: fade-in 280ms var(--ease-out) both;
+}
+
+/* A page that takes a moment to draw shows light passing over it. Quick
+   pages are drawn before it would start. */
+.page-stage.is-blank::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, rgb(16 24 40 / 0%) 35%, rgb(16 24 40 / 5%) 50%, rgb(16 24 40 / 0%) 65%) 0 0 / 250% 100%;
+  pointer-events: none;
+  animation: fade-in 200ms 180ms both, page-shimmer 1.4s linear 180ms infinite;
+}
+
+@keyframes page-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* While a scanned page is being prepared for editing, a scanner's light
+   sweeps down it (ui/ocr-panel.js). */
+.scan-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  background: rgb(47 91 234 / 3%);
+  pointer-events: none;
+  animation: fade-in var(--motion-slow) var(--ease-out) both;
+}
+
+.scan-overlay.is-leaving {
+  animation: fade-out var(--motion-slow) var(--ease-out) forwards;
+}
+
+.scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 16%;
+  border-bottom: 2px solid rgb(47 91 234 / 60%);
+  background: linear-gradient(180deg, rgb(47 91 234 / 0%), rgb(47 91 234 / 7%) 60%, rgb(47 91 234 / 18%));
+  box-shadow: 0 6px 18px rgb(47 91 234 / 22%);
+  animation: scan-sweep 2.6s var(--ease-in-out) infinite;
+}
+
+@keyframes scan-sweep {
+  0% {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(525%);
+  }
+}
+
 /* Floating page and zoom controls. */
 .viewer-bar {
   display: flex;
@@ -613,6 +962,7 @@ kbd {
   border-radius: 999px;
   background: var(--surface);
   box-shadow: var(--shadow);
+  animation: rise-in var(--motion-slow) var(--ease-out) 120ms both;
 }
 
 .viewer-bar .tool {
@@ -656,6 +1006,14 @@ kbd {
   gap: 12px;
   padding: 16px;
   border-bottom: 1px solid var(--border);
+  animation: section-in var(--motion) var(--ease-out) both;
+}
+
+@keyframes section-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 .section-header {
@@ -693,6 +1051,24 @@ kbd {
   color: var(--danger);
 }
 
+.section-status.is-ready {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Ready: a check that pops in. */
+.section-status.is-ready::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #1f8a4c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 8.3l2.2 2.2 4.6-4.8' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+  animation: pop-in var(--motion-slow) var(--ease-spring) both;
+}
+
 .field-stack {
   display: flex;
   flex-direction: column;
@@ -727,6 +1103,13 @@ kbd {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+
+.field select:hover,
+.field input[type='number']:hover,
+.input:hover {
+  border-color: #bcc3ce;
 }
 
 .field select:focus-visible,
@@ -770,6 +1153,13 @@ kbd {
   background: var(--surface);
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 15px;
+  transition: background-color var(--motion-fast), color var(--motion-fast);
+}
+
+.segment:active b,
+.segment:active i {
+  display: inline-block;
+  transform: scale(0.88);
 }
 
 .segment + .segment {
@@ -812,7 +1202,7 @@ kbd {
   height: 20px;
   border-radius: 10px;
   background: var(--border-strong);
-  transition: background-color 0.15s;
+  transition: background-color var(--motion) var(--ease-out), box-shadow var(--motion-fast);
 }
 
 .switch-thumb {
@@ -823,8 +1213,8 @@ kbd {
   height: 16px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.15s;
+  box-shadow: 0 1px 3px rgb(16 24 40 / 25%);
+  transition: transform var(--motion-slow) var(--ease-spring);
 }
 
 .switch[aria-pressed='true'] .switch-track {
@@ -855,6 +1245,15 @@ kbd {
   background: var(--surface);
   box-shadow: var(--shadow-lg);
   font-size: 15px;
+  transform-origin: top left;
+  animation: popover-in var(--motion) var(--ease-out) both;
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
 }
 
 .hinglish-option {
@@ -863,6 +1262,11 @@ kbd {
   font-family: 'PDFE Sans', var(--pdfe-fallbacks), sans-serif;
   line-height: 1.4;
   cursor: pointer;
+  transition: background-color var(--motion-fast), color var(--motion-fast);
+}
+
+.hinglish-option:hover:not(.is-loading) {
+  background: var(--surface-muted);
 }
 
 .hinglish-option[aria-selected='true'] {
@@ -898,10 +1302,34 @@ kbd {
 }
 
 .disclosure summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   width: fit-content;
   color: var(--text-muted);
   font-size: 12.5px;
+  list-style: none;
   cursor: pointer;
+  transition: color var(--motion-fast);
+}
+
+.disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure summary::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-left: 1px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--motion) var(--ease-out);
+}
+
+.disclosure[open] summary::before {
+  transform: translateY(-2px) rotate(45deg);
 }
 
 .disclosure summary:hover {
@@ -915,6 +1343,10 @@ kbd {
   margin-top: 10px;
 }
 
+.disclosure[open] .disclosure-body {
+  animation: rise-in var(--motion) var(--ease-out) both;
+}
+
 .notice {
   margin: 0;
   padding: 8px 10px;
@@ -925,6 +1357,7 @@ kbd {
 .notice-warning {
   background: var(--warning-soft);
   color: var(--warning-text);
+  animation: rise-in var(--motion) var(--ease-out) both;
 }
 
 .facts {
@@ -982,11 +1415,21 @@ kbd {
 }
 
 .progress-bar {
+  position: relative;
+  overflow: hidden;
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
-  transition: width 200ms ease-out;
+  background: linear-gradient(90deg, var(--accent), #6a86f4);
+  transition: width 360ms var(--ease-out);
+}
+
+.progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0%), rgb(255 255 255 / 55%), rgb(255 255 255 / 0%));
+  animation: shimmer 1.4s var(--ease-in-out) infinite;
 }
 
 /* ---------- Dialog ---------- */
@@ -1002,8 +1445,24 @@ kbd {
   box-shadow: var(--shadow-lg);
 }
 
+.dialog[open] {
+  animation: dialog-in 280ms var(--ease-out) both;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
 .dialog::backdrop {
   background: rgb(16 24 40 / 45%);
+  backdrop-filter: blur(2px);
+}
+
+.dialog[open]::backdrop {
+  animation: fade-in 280ms var(--ease-out) both;
 }
 
 .dialog-form {
@@ -1057,6 +1516,11 @@ kbd {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   cursor: pointer;
+  transition: border-color var(--motion-fast), background-color var(--motion-fast);
+}
+
+.choice:hover:not(:has(input:checked)) {
+  border-color: var(--border-strong);
 }
 
 .choice:has(input:checked) {
@@ -1114,6 +1578,7 @@ kbd {
   color: var(--accent);
   font-size: 12.5px;
   font-weight: 600;
+  transition: background-color var(--motion-fast);
 }
 
 .chip svg {
@@ -1148,6 +1613,7 @@ kbd {
   padding: 7px 8px;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background-color var(--motion-fast);
 }
 
 .language-list label:hover {
@@ -1373,6 +1839,26 @@ kbd {
   background: rgb(47 91 234 / 6%);
   transform-origin: 0 0;
   cursor: text;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast);
+}
+
+/* When the page's text becomes editable, its outlines light up from top
+   to bottom (--reveal-delay, by position). Only colors change: outlines
+   stay exactly over their text. */
+.existing-text-layer.is-revealing .existing-text {
+  animation: outline-reveal 760ms var(--ease-out) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+@keyframes outline-reveal {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+    border-color: rgb(47 91 234 / 75%);
+    background-color: rgb(47 91 234 / 18%);
+  }
 }
 
 .existing-text:hover,
@@ -1394,25 +1880,110 @@ kbd {
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: 0 1px 3px rgb(16 24 40 / 6%), 0 18px 48px rgb(16 24 40 / 10%);
   text-align: center;
+  animation: card-in 700ms var(--ease-out) both;
 }
 
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+
+/* Its parts follow one after another. */
+.empty-state > :not(.feature-list),
+.feature-list li {
+  animation: rise-in 600ms var(--ease-out) both;
+}
+
+.empty-state > :nth-child(1) { animation-delay: 120ms; }
+.empty-state > :nth-child(2) { animation-delay: 180ms; }
+.empty-state > :nth-child(3) { animation-delay: 230ms; }
+.empty-state > :nth-child(4) { animation-delay: 280ms; }
+.empty-state > :nth-child(5) { animation-delay: 320ms; }
+.feature-list li:nth-child(1) { animation-delay: 380ms; }
+.feature-list li:nth-child(2) { animation-delay: 430ms; }
+.feature-list li:nth-child(3) { animation-delay: 480ms; }
+.feature-list li:nth-child(4) { animation-delay: 530ms; }
+
 .empty-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: 64px;
   height: 64px;
   margin: 0 auto 16px;
   border-radius: 16px;
-  background: var(--accent-soft);
+  background: linear-gradient(160deg, #f3f6ff, var(--accent-soft));
+  box-shadow: inset 0 0 0 1px rgb(47 91 234 / 12%);
   color: var(--accent);
+}
+
+/* A slow ring going out from the icon, and its arrow nudging up: drop
+   or choose a file here. */
+.empty-icon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  animation: halo 3.2s var(--ease-out) 1.2s infinite;
+}
+
+@keyframes halo {
+  0% {
+    box-shadow: 0 0 0 0 rgb(47 91 234 / 30%);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 16px rgb(47 91 234 / 0%);
+  }
 }
 
 .empty-icon svg {
   width: 36px;
   height: 36px;
   stroke-width: 2.4;
+}
+
+.empty-icon svg path:last-child {
+  transform-box: fill-box;
+  animation: arrow-nudge 3.2s var(--ease-in-out) 1.2s infinite;
+}
+
+@keyframes arrow-nudge {
+  0%,
+  45%,
+  100% {
+    transform: none;
+  }
+  22% {
+    transform: translateY(-3px);
+  }
+}
+
+/* The main button: a sheen crosses it on hover. */
+.btn-large.btn-primary {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-large.btn-primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(100deg, rgb(255 255 255 / 0%), rgb(255 255 255 / 32%), rgb(255 255 255 / 0%));
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.btn-large.btn-primary:hover::after {
+  transform: translateX(320%) skewX(-18deg);
+  transition: transform 800ms var(--ease-out);
 }
 
 .empty-state h1 {
@@ -1454,16 +2025,25 @@ kbd {
 
 .feature-list li {
   display: flex;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
   color: var(--text-muted);
   font-size: 13px;
 }
 
 .feature-list svg {
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 9px;
+  background: var(--accent-soft);
   color: var(--accent);
+  transition: transform var(--motion) var(--ease-spring), background-color var(--motion-fast);
+}
+
+.feature-list li:hover svg {
+  background: #e2e9fd;
+  transform: translateY(-2px) rotate(-5deg);
 }
 
 .feature-list strong {
@@ -1480,12 +2060,31 @@ kbd {
   z-index: 90;
   display: grid;
   place-items: center;
-  border: 3px dashed var(--accent);
-  background: rgb(47 91 234 / 10%);
+  background: rgb(47 91 234 / 9%);
+  backdrop-filter: blur(2px);
   pointer-events: none;
+  animation: fade-in 180ms var(--ease-out) both;
+}
+
+/* A dashed frame that breathes while files are held over the page. */
+.drop-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border: 2px dashed rgb(47 91 234 / 70%);
+  border-radius: 18px;
+  animation: breathe 1.4s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes breathe {
+  to {
+    border-color: var(--accent);
+    transform: scale(0.992);
+  }
 }
 
 .drop-overlay-message {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1496,11 +2095,19 @@ kbd {
   font-size: 15px;
   font-weight: 650;
   box-shadow: var(--shadow-lg);
+  animation: pop-in 320ms var(--ease-spring) both;
 }
 
 .drop-overlay-message svg {
   width: 22px;
   height: 22px;
+  animation: drop-bob 0.9s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes drop-bob {
+  to {
+    transform: translateY(3px);
+  }
 }
 
 /* ---------- Toasts ---------- */
@@ -1517,9 +2124,11 @@ kbd {
 }
 
 .toast {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  overflow: hidden;
   padding: 11px 10px 11px 14px;
   border-radius: var(--radius);
   background: #1b2232;
@@ -1527,11 +2136,55 @@ kbd {
   font-size: 13.5px;
   line-height: 1.4;
   box-shadow: var(--shadow-lg);
-  animation: toast-in 160ms ease-out;
+  animation: toast-in 380ms var(--ease-spring) both;
+}
+
+/* How long until it goes, as a line that shrinks. Hovering pauses it
+   (ui/toast.js pauses the timer too). */
+.toast.has-timer::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgb(255 255 255 / 40%);
+  transform-origin: left;
+  animation: toast-timer var(--toast-timeout, 4s) linear forwards;
+}
+
+.toast:hover::after {
+  animation-play-state: paused;
+}
+
+@keyframes toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.toast.is-leaving {
+  pointer-events: none;
+  animation: toast-out 220ms var(--ease-out) forwards;
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(24px) scale(0.98);
+  }
 }
 
 .toast-error {
   background: var(--danger);
+}
+
+.toast-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  opacity: 0.85;
 }
 
 .toast-close {
@@ -1558,13 +2211,7 @@ kbd {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .toast {
-    animation: none;
+    transform: translateY(12px) scale(0.96);
   }
 }
 
@@ -1618,5 +2265,42 @@ kbd {
 
   .feature-list {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+
+/* Things still change state, but at once: no movement, no loops. Spinners
+   keep turning, as they say that work is going on. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .spinner {
+    animation-duration: 1.2s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .scan-beam,
+  .progress-bar::after,
+  .thumb-frame.is-loading::after,
+  .page-stage.is-blank::after,
+  .empty-icon::after,
+  .btn-large.btn-primary::after,
+  .workspace.is-empty .viewer::before,
+  .workspace.is-empty .viewer::after {
+    display: none;
+  }
+
+  .drop-overlay-message svg,
+  .empty-icon svg path:last-child {
+    animation: none !important;
   }
 }

@@ -51,6 +51,13 @@ right to left, and can be mixed with left-to-right words and numbers.
 Leaving the page or opening another file with edits that haven't been
 downloaded asks for confirmation first.
 
+The interface moves only to show what's happening. A document's parts
+slide in as it opens. While a scanned page is prepared for editing, a
+scanner's light sweeps down it, and when it's ready its text lights up
+from top to bottom. Download shows a check once the file is saved.
+Messages slide in and out, and stay while you point at them. With the
+system's *reduce motion* setting on, nothing moves.
+
 ## Getting started
 
 Requires Node.js 22.13 or later.
@@ -149,6 +156,11 @@ otherwise those tests are skipped.
     other spellings, Ctrl+Z brings the English letters back, and words
     typed while the word list loads are converted once it has. Its switch
     is off for English text until turned on, and remembered.
+  - Animations play where they should and end. Nothing keeps moving once
+    a page is ready. Thumbnails slide in once, not again when moved.
+    Editable text lights up when **Edit text** is turned on, not on zoom.
+    A message you point at stays. With reduced motion, every animation
+    ends at once.
   - OCR makes no requests to other origins and causes no CSP violations.
   - A full session makes no requests to other origins and causes no CSP
     violations.
@@ -269,6 +281,15 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   comes first for 88.7% of typed words and is among the first five for
   94.2% (`scripts/evaluate-hinglish.mjs`). The word list is about 0.7 MB
   and loads when Hinglish typing is first used.
+- **Motion.** All animations are CSS (the Motion section of
+  `src/styles.css`). They change only the opacity and transforms of the
+  interface, never the page's content or the text boxes over it, whose
+  screen positions the export matches. JavaScript only adds classes and
+  waits for exits to finish (`src/ui/motion.js`). Loops run only while
+  they mean something: a thumbnail shimmers while it's drawn and in view,
+  and the scanner's light only while its page is prepared. With
+  `prefers-reduced-motion`, animations end at once and loops are left
+  out; spinners keep turning.
 - **Deleted pages are really gone.** pdf-lib's `copyPages` follows links and
   annotation back-references, so it can copy pages you deleted into the
   output without showing them. The export redirects those references to the

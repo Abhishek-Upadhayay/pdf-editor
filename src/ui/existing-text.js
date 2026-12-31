@@ -116,6 +116,11 @@ export function createExistingTextLayer({ stage, viewer, onPick, getImageLines =
   let enabled = false;
   let latest = null; // { viewport, pdfPage }
   let token = 0;
+  // The next drawing lights the outlines up, top to bottom: when Edit text
+  // is turned on, and when text was found in images. Redrawing after a
+  // zoom or an edit doesn't.
+  let reveal = false;
+  const REVEAL_SPREAD = 420; // ms from the top of the page to the bottom
 
   async function draw() {
     const my = ++token;
@@ -147,6 +152,16 @@ export function createExistingTextLayer({ stage, viewer, onPick, getImageLines =
       buttons.push(button);
     }
 
+    const revealing = reveal;
+    reveal = false;
+    layer.classList.toggle('is-revealing', revealing);
+    if (revealing) {
+      for (const button of buttons) {
+        const top = parseFloat(button.style.top) || 0;
+        const delay = Math.round(REVEAL_SPREAD * Math.min(1, Math.max(0, top / viewport.height)));
+        button.style.setProperty('--reveal-delay', `${delay}ms`);
+      }
+    }
     layer.replaceChildren(...buttons);
     layer.dataset.ready = 'true';
     onDrawn?.({ textItems: items.length, imageLines: imageLines.length });
@@ -176,6 +191,7 @@ export function createExistingTextLayer({ stage, viewer, onPick, getImageLines =
 
   return {
     setEnabled(on) {
+      if (on && !enabled) reveal = true;
       enabled = on;
       layer.hidden = !on;
       stage.classList.toggle('is-editing-text', on);
@@ -184,8 +200,9 @@ export function createExistingTextLayer({ stage, viewer, onPick, getImageLines =
     get enabled() {
       return enabled;
     },
-    /** Redraws, e.g. after text was found in images. */
+    /** Redraws, e.g. after text was found in images, and lights it up. */
     refresh() {
+      reveal = true;
       layer.dataset.ready = 'false';
       draw();
     },

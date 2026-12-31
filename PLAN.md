@@ -60,6 +60,7 @@ src/ui/font-render.js    draws text in the editor's styles, for matching (V1.6)
 src/ui/inspector.js      the right-hand panel: selection, page details (V1.3)
 src/ui/fonts.js          registers the fonts with the browser (V1.3)
 src/ui/toast.js          status and error messages (aria-live)
+src/ui/motion.js         waits for CSS animations: exits, entrances (V1.7)
 scripts/prepare-assets.mjs  copies and downloads the files served same-origin
 ```
 
@@ -416,6 +417,44 @@ should say what is happening in plain words ("Ready to edit"), not how
 - **Accuracy.** On drawn scans of 12 styles at 3 sizes and bold Hindi, the
   style was right in 42 of 42 at 0.6 px blur, 41 at 1.0 px and about 37
   at 1.4 px.
+
+## V1.7: Motion
+
+Added after V1.6 at the user's request: animations that make the
+interface attractive while keeping it professional, in the frontend only.
+
+- **Quiet and purposeful.** Animations show a change of state, progress
+  or arrival, nothing else. They take 140 to 420 ms (700 ms for the
+  welcome card), ease out, and travel 4 to 16 px. Only small things
+  (badges, icons, the check) overshoot.
+- **What moves.**
+  - The welcome card rises in, then its parts, one after another. Two soft
+    lights drift behind it, over a faint dot grid.
+  - Opening a file: the sidebar and inspector slide in, thumbnails rise in
+    one after another, and the page fades in.
+  - Preparing a scan: a scanner's light sweeps down the page and the
+    progress bar shimmers. When it's ready, a check pops in and the
+    editable lines light up from top to bottom.
+  - Small things: toasts with a timer line that pauses on hover, the
+    drop overlay, the dialog, Options, the Hinglish suggestions, button
+    presses, and Download's spinner and check.
+- **Never on the page's content.** The canvas only fades. Text boxes and
+  the outlines over existing text never move or fade, since the export
+  matches their screen positions and the WYSIWYG tests find their ink in
+  screenshots. The outlines' reveal changes only their colors.
+- **CSS only.** JavaScript adds classes and waits for exits to end
+  (`src/ui/motion.js`). Custom properties are set with
+  `style.setProperty`, which the CSP (`style-src 'self'`) allows, unlike
+  inline style attributes. Rejected: an animation library (weight, for
+  what CSS does), and sliding the canvas on page turns, which would part
+  it for a moment from the outlines and text boxes drawn over it.
+- **Loops stop.** Nothing loops at rest. A thumbnail shimmers only while
+  it's in view and not drawn yet; the download spinner turns only while
+  busy. A test checks that no endless animation is running once a page is
+  ready.
+- **Reduced motion.** With `prefers-reduced-motion`, animations and
+  transitions take 1 ms and decorative loops are left out. Spinners keep
+  turning, as they say that work is going on.
 
 ## Candidates for V2
 
