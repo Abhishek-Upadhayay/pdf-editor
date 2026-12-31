@@ -37,6 +37,8 @@ src/text/catalog.js      which font draws each character (V1.3)
 src/text/layout.js       shaping, bidi and line layout for the export (V1.3)
 src/ocr/languages.js     OCR languages: names, order, defaults (V1.3)
 src/ocr/results.js       OCR results: cells, scores, scale, turning (V1.4)
+src/hinglish/            Hinglish to Hindi: sounds, typing model, dictionary (V1.5)
+src/ui/hinglish-input.js Hinglish typing in text boxes, with suggestions (V1.5)
 src/pdf/pdfjs.js         PDF.js setup: worker, same-origin asset URLs
 src/pdf/loader.js        read file, validate, load with PDF.js and pdf-lib
 src/pdf/export.js        build the output PDF with pdf-lib (unit-tested)
@@ -305,6 +307,51 @@ in `test/image-fixtures.js`): soft focus, grain, a 0.35° tilt, JPEG.
 - **Colour.** The text colour comes from the darkest 6% of the line's
   pixels instead of 15%, the cores of the strokes; blurred edges made it
   too light.
+
+## V1.5: Typing Hindi in English letters
+
+Added after V1.4 at the user's request: while editing Hindi text, words
+typed in English letters ("Hinglish", as on a phone) become Hindi.
+
+- **Offline.** Online transliteration (Google Input Tools and similar)
+  would send what's typed to a server, against the privacy promise and the
+  CSP. So the app has its own engine. Rejected: a rule table (ITRANS-like),
+  which can't tell कम from काम or know that "accha" is अच्छा; and the
+  IndicXlit neural model through ONNX, which is better on rare words but
+  means a 48 MB model and a 10 MB runtime.
+- **Noisy channel.** Score = log P(typed | word) + 1.3 × log P(word).
+  P(typed | word) splits the word into sounds (`src/hinglish/devanagari.js`)
+  and sums over the ways the typed letters can be shared among them
+  (forward algorithm, `channel.js`). Each sound's spellings depend on its
+  context: a schwa at the end ("kamal"), one Hindi drops between syllables
+  (Ohala's rule, right to left: समझना "samajhna"), a doubled consonant
+  ("accha"), a glide between vowels (आए "aaye"), a nasal before p/b/m.
+- **Learned, not guessed.** The spelling probabilities come from
+  expectation maximization over 112,000 typings by native speakers in the
+  Dakshina dataset: its lexicon and the development half of its romanized
+  sentences (`scripts/train-hinglish.mjs`). They explain 92% of the
+  typings; the rest are mostly English spellings ("delhi"). Those typed
+  at least twice are kept in `attested.tsv` (6,901 of them).
+- **Dictionary.** 31,000 words from wordfreq (Wikipedia, web, Twitter,
+  Reddit) and film subtitles, mixed 3:1, downloaded and checked like the
+  other assets and built into `public/hinglish/hi-words.tsv`. Spellings
+  without a nasal sign that are a third as common as the one with it
+  (नही, दोनो) count as its misspellings. 61 words of official letters it
+  lacks (अधियाचन, पत्रांक) are added. Words are found by their consonants
+  ("NMST" for नमस्ते); vowels, h, y, v and w are left out, with variants
+  for English spellings (soft c and g, "tch", "sch", "tion").
+- **Unknown words** are spelled out sound by sound (beam search), ranked
+  by a 4-gram model of sounds learned from the dictionary, and scored like
+  dictionary words with P(word) = 5% × P(sounds).
+- **Accuracy** on the Dakshina test sentences, which training never saw:
+  the right word first for 88.7% of typed words, among the first five for
+  94.2% (spelling variants such as ँ/ं accepted; 86.7% and 93.7% without).
+  Words the dictionary has: 92.3% first. The biggest misses need context
+  (की/कि, है/हैं), which a single-word model can't give.
+- **Typing.** Conversion uses `execCommand('insertText')`, so the browser's
+  Ctrl+Z undoes it. Space and punctuation convert and then type
+  themselves; Enter and Tab only convert. Words finished before the word
+  list loads are converted when it has, also after editing ends.
 
 ## Candidates for V2
 

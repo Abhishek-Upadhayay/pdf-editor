@@ -16,11 +16,13 @@ import { createPreviewCache } from './pdf/preview.js';
 import { UserFacingError } from './pdf/validate.js';
 import { createStore } from './store.js';
 import { DEFAULT_FONT, MAX_FONT_SIZE, MIN_FONT_SIZE, describeFont, fontName } from './text.js';
+import { hasDevanagari } from './hinglish/devanagari.js';
 import { normalizeText } from './text/layout.js';
 import { createAnnotationLayer } from './ui/annotations.js';
 import { downloadBytes } from './ui/download.js';
 import { loadFonts, textFonts } from './ui/fonts.js';
 import { createExistingTextLayer } from './ui/existing-text.js';
+import { createHinglishInput } from './ui/hinglish-input.js';
 import { createImageCleaner } from './ui/image-pixels.js';
 import { loadImageFile } from './ui/images.js';
 import { createInspectorUpdater } from './ui/inspector-state.js';
@@ -307,6 +309,7 @@ const fontFamilyInput = $('input-font-family');
 const boldButton = $('btn-bold');
 const italicButton = $('btn-italic');
 const restoreButton = $('btn-restore-text');
+const hinglishButton = $('btn-hinglish');
 const fontSizeInput = $('input-font-size');
 const colorInput = $('input-text-color');
 const textWarning = $('text-warning');
@@ -356,7 +359,33 @@ function updateSelectionControls(state) {
   // Don't overwrite what the user is typing in the size field.
   if (document.activeElement !== fontSizeInput) fontSizeInput.value = shownSize(annotation.fontSize);
   if (colorInput.value !== annotation.color) colorInput.value = annotation.color;
+  updateHinglishButton(annotation);
 }
+
+// ---------- Hinglish typing ----------
+
+const hinglish = createHinglishInput({
+  load: () => import('./hinglish/index.js').then((module) => module.loadTransliterator()),
+  onChange: () => updateHinglishButton(selectedAnnotation(store.get())),
+});
+
+/** On while text is typed in Hinglish: for the text being edited, or the selected text's kind. */
+function updateHinglishButton(annotation) {
+  if (annotation?.type !== 'text') return;
+  const on = hinglish.enabled ?? hinglish.isEnabledFor(annotation.text);
+  hinglishButton.setAttribute('aria-pressed', String(on));
+}
+
+// Pressing the switch keeps the text box being typed in focused.
+hinglishButton.addEventListener('pointerdown', (event) => event.preventDefault());
+hinglishButton.addEventListener('click', () => {
+  const annotation = selectedAnnotation(store.get());
+  if (annotation?.type !== 'text') return;
+  const on = hinglishButton.getAttribute('aria-pressed') === 'true';
+  if (hinglish.enabled !== null) hinglish.setEnabled(!on);
+  else hinglish.setEnabled(!on, hasDevanagari(annotation.text) ? 'hindi' : 'other');
+  updateHinglishButton(annotation);
+});
 
 /** Changes the selected text's font, and the font of the next text box. */
 function changeFont(change) {
@@ -506,6 +535,7 @@ const annotationLayer = createAnnotationLayer({
   getTextMetrics: () => measuredMetrics,
   notify: (message) => showToast(message),
   findImageUnder,
+  typing: hinglish,
   // Existing text is looked up in the original file, the same content the
   // download starts from.
   inspectExistingText: (page, region) => {

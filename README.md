@@ -4,7 +4,8 @@ A PDF editor that runs entirely in the browser. Open a PDF, reorder,
 rotate and delete pages, merge in other PDFs, change the text that's
 already in it (including text in scanned pages and other images, in over
 100 languages), add text in any script and signature images, and download
-the result. Files never leave the device: there is no server-side
+the result. Hindi can be typed in English letters ("Hinglish"): *namaste*
+becomes नमस्ते. Files never leave the device: there is no server-side
 processing, and the production build's Content Security Policy blocks
 requests to any other origin.
 
@@ -27,6 +28,7 @@ images), vanilla JavaScript and Vite. See [PLAN.md](PLAN.md) for the design.
 | Edit text in images | Turn on **Edit text** on a scanned page (or any page whose text is a picture): the app reads its text right away (OCR, on this device). Click a line and type. The old words are taken out of the picture and the new ones are written as real, searchable text. Each table cell is a line of its own, and pages scanned sideways (a landscape table on an upright page) are read the right way up. **Find text in images** reads the page again, for example after choosing languages. Scanned pages that already have a text layer are edited through it. |
 | Languages in images | 119 languages, such as Hindi, Marathi, Bengali, Tamil, Telugu, Urdu, Arabic, Chinese, Japanese, Russian and Spanish. Leave **Languages** on **Detect automatically**, or pick up to three. The choice is remembered. |
 | Add text | **Add text**, then type in any script: Hindi, Arabic, Chinese, and so on. Set font (Sans, Serif, Mono), bold, italic, size and color on the right. Double-click (or Enter) to edit again. |
+| Hindi in English letters | Type Hindi words the way you'd text them, such as *mera naam*, and each becomes Hindi (मेरा नाम) when you press Space, Enter or punctuation. While you type, the likely Hindi spellings show under the text box: **↑ ↓** or a click picks another one, **Esc** keeps the English letters, and **Ctrl+Z** undoes a change. Words in capitals (EWS, NIC) and digits stay as typed. It's on by itself when the text you edit is Hindi, such as a line of a Hindi scan. **Type Hindi in English letters** on the right turns it on or off, and the choice is remembered. |
 | Signature | **Add signature** and pick an image (PNG, JPEG, WebP, …). Drag the corner handle to resize. |
 | Download | **Download** saves `<name>-edited.pdf`. |
 
@@ -63,8 +65,8 @@ It copies the PDF.js runtime files (CMaps, standard fonts, wasm image
 decoders) and the OCR engine from `node_modules` into `public/`, so the
 app serves them from its own origin.
 
-The first run also downloads the OCR data for every language, and the
-fonts: 245 MB from cdn.jsdelivr.net, once. Each file is checked
+The first run also downloads the OCR data for every language, the fonts
+and two Hindi word lists: 245 MB from cdn.jsdelivr.net, once. Each file is checked
 against its size and SHA-256 in `scripts/assets.lock.json` before it's
 used. The files stay in `public/` (not committed to git), and the app never
 fetches anything from a CDN while it runs. If a download fails, the editor
@@ -100,6 +102,10 @@ otherwise those tests are skipped.
 - Text in 16 languages (Hindi, Bengali, Tamil, Telugu, Gujarati, Punjabi,
   Russian, Greek, Vietnamese, Chinese, Japanese, Korean, Thai, Arabic, Urdu
   and Hebrew) is written to a PDF and read back as the same words.
+- Hinglish typing: 137 typed words from an office letter and everyday
+  speech (`test/fixtures/hinglish-words.txt`) give the right Hindi word
+  first at least 95% of the time (now 98.5%), and among the first five
+  at least 99% (now 100%).
 - Browser tests cover every feature end to end, including the downloaded
   file. They also check:
   - Text and images in the downloaded PDF sit within 2 px of where they
@@ -122,6 +128,11 @@ otherwise those tests are skipped.
     text exactly as typed.
   - Hindi, Arabic and Chinese typed into the editor are searchable text in
     the downloaded file.
+  - Hinglish typing in a line of a Hindi scan: words become Hindi on Space
+    and punctuation, capitals and Esc keep English, ↑ ↓ and clicks pick
+    other spellings, Ctrl+Z brings the English letters back, and words
+    typed while the word list loads are converted once it has. Its switch
+    is off for English text until turned on, and remembered.
   - OCR makes no requests to other origins and causes no CSP violations.
   - A full session makes no requests to other origins and causes no CSP
     violations.
@@ -211,6 +222,22 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   borders, stay. Then it saves a new copy of the image and draws that copy
   instead of the original, which then leaves the file
   (`src/pdf/image-text.js`).
+- **Hinglish typing.** `src/hinglish/` turns a word typed in Latin letters
+  into the Hindi words it most likely stands for, by P(word) × P(typed |
+  word). P(word) comes from a list of 31,000 Hindi words with their
+  frequencies (from wordfreq and film subtitles, built by
+  `scripts/prepare-assets.mjs`), plus words of official letters it lacks.
+  P(typed | word) comes from a model of how each sound is typed in its
+  context: आ as "a" or "aa", a silent final schwa as nothing (कमल
+  "kamal"), ं as "n" or "m". It was learned from 112,000 typings by native
+  speakers in Google's Dakshina dataset (`scripts/train-hinglish.mjs`).
+  Words are looked up by their consonants, so *namaste* and *namastey*
+  find the same words. Words the list lacks, such as names, are spelled
+  out sound by sound, ranked by a model of which sound sequences make
+  Hindi words. On Dakshina sentences training never saw, the right word
+  comes first for 88.7% of typed words and is among the first five for
+  94.2% (`scripts/evaluate-hinglish.mjs`). The word list is about 0.7 MB
+  and loads when Hinglish typing is first used.
 - **Deleted pages are really gone.** pdf-lib's `copyPages` follows links and
   annotation back-references, so it can copy pages you deleted into the
   output without showing them. The export redirects those references to the
@@ -259,6 +286,12 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   - The edited image is saved again (as JPEG at 92% quality if it was a
     JPEG, otherwise as PNG), so the file can get somewhat larger.
   - Images drawn at an angle, and images over 40 megapixels, aren't read.
+- Hinglish typing picks each word on its own, without looking at the words
+  around it. Where two Hindi words are typed alike, such as *ki* (की or
+  कि), *hai* (है or हैं) and *kam* (कम or काम), the more common one comes
+  first, and the other is in the list. English spellings of borrowed words
+  ("school", "basic") work when they're common; others may come out
+  spelled by sound.
 - Text doesn't wrap. A long line can run past the page edge, where the PDF
   cuts it off.
 - Some PDFs share one resource dictionary across all pages. For those,
@@ -272,6 +305,16 @@ To ship fewer languages, build with `PDF_EDITOR_OCR_LANGUAGES`.
   over.
 
 ## Licenses
+
+The Hinglish typing data is under the Creative Commons
+Attribution-ShareAlike 4.0 license: the typing model and the attested
+spellings in `src/hinglish/` are derived from the
+[Dakshina dataset](https://github.com/google-research-datasets/dakshina)
+(Google Research), and the Hindi word list from
+[wordfreq](https://github.com/rspeer/wordfreq) (Robyn Speer) and
+[FrequencyWords](https://github.com/hermitdave/FrequencyWords) (Hermit Dave,
+from OpenSubtitles). `scripts/prepare-assets.mjs` puts the word list's
+license next to it, in `public/hinglish/LICENSE.txt`.
 
 The fonts (Arimo, Tinos, Cousine and Noto) are under the SIL Open Font
 License 1.1; `scripts/prepare-assets.mjs` puts each license next to the

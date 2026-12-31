@@ -100,9 +100,11 @@ function autosize(input) {
  * @param {(message: string) => void} options.notify
  * @param {(page: object, region: object) => Promise<{ path: number[], box: number[], color: string } | null>} [options.findImageUnder]
  *   - the image under invisible text (a scanned page's text layer)
+ * @param {{ attach: (input: HTMLTextAreaElement) => void, detach: () => void }} [options.typing]
+ *   - helps with typing while a text box is edited (Hinglish typing, hinglish-input.js)
  */
 export function createAnnotationLayer({
-  store, stage, scroll, viewer, editPages, getTextDefaults, inspectExistingText, getTextMetrics, notify, findImageUnder,
+  store, stage, scroll, viewer, editPages, getTextDefaults, inspectExistingText, getTextMetrics, notify, findImageUnder, typing,
 }) {
   const layer = document.createElement('div');
   layer.className = 'annotation-layer';
@@ -245,6 +247,7 @@ export function createAnnotationLayer({
     entry.input.focus({ preventScroll: true });
     const end = entry.input.value.length;
     entry.input.setSelectionRange(end, end);
+    typing?.attach(entry.input);
   }
 
   const annotationById = (id) => findAnnotation(store.get().pages, id)?.annotation ?? null;
@@ -259,6 +262,8 @@ export function createAnnotationLayer({
     editingId = null;
     const entry = entries.get(id);
     if (!entry) return;
+    // A word still being typed is finished first.
+    typing?.detach();
     entry.el.classList.remove('is-editing');
     entry.input.readOnly = true;
     entry.input.tabIndex = -1;
