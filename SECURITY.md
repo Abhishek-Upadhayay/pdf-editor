@@ -10,7 +10,8 @@ to report a problem.
 Please report security problems privately, through
 [GitHub's private vulnerability reporting](https://github.com/Abhishek-Upadhayay/pdf-editor/security/advisories/new),
 not in a public issue. Include the steps or a file that shows the
-problem.
+problem. If that form isn't available, open an issue that only says you
+have a security report, without any details, and wait to be contacted.
 
 ## What protects users
 
